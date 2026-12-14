@@ -5,16 +5,18 @@ inside [Orca](https://github.com/stablyai/orca) — work, personal, team seats �
 logging in and out. Accounts can use Claude OAuth refresh tokens or long-lived
 tokens from `claude setup-token`.
 
-## Bản fork OAuth 0.14.0
+## Bản fork OAuth 0.14.1
 
 1. Tắt plugin Claude Accounts của baroned1707. Hai bản dùng chung danh sách tài khoản và cùng ghi cấu hình Claude Code.
-2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.0`.
+2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.1`.
 3. Mở panel **Claude Accounts → Add account**, đặt tên và dán refresh token `sk-ant-ort01-…`. Để trống scope nếu token có các scope mặc định của bản fork. Nếu scope khác, nhập các scope gốc mà token được cấp.
 4. Tài khoản đầu tiên được chọn tự động khi danh sách còn trống. Nếu đã có tài khoản, bấm **Use** để chọn. Thêm các tài khoản dự phòng theo thứ tự muốn chuyển.
 
 Plugin gọi `claude auth login` bằng biến môi trường OAuth trong hồ sơ tạm riêng, không yêu cầu trình duyệt. Claude Code trả bộ token mới. Plugin lưu cả cặp và hạn dùng trong kho bí mật hệ thống. Trên macOS, kho này là Keychain. Bản fork giữ tương thích với cơ chế áp tài khoản của upstream, nên **chỉ access token đang dùng** cũng được ghi vào `~/.claude/settings.json` với quyền đọc của người dùng.
 
-Khi plugin bật, nó kiểm tài khoản đang dùng mỗi hai phút. Nó đổi access token đã hết hạn, hoặc đổi một lần khi Anthropic trả 401. Khi Anthropic xác nhận hết hạn mức, plugin kiểm tra các tài khoản OAuth tiếp theo theo thứ tự thêm. Tài khoản bị thu hồi refresh token sẽ bị bỏ qua cho đến khi thay token. Lỗi tạm thời có thời gian chờ trước lần thử tiếp theo. Nếu mọi tài khoản đều không dùng được, plugin giữ lựa chọn hiện tại. Phép đo hạn mức dùng một yêu cầu Haiku ngắn trên mỗi tài khoản được kiểm tra. Plugin không gửi lại yêu cầu Claude đang lỗi.
+Khi plugin bật, nó kiểm tài khoản đang dùng mỗi hai phút và làm mới access token khi cần. Trong **Rotation settings**, đặt ngưỡng đã dùng (mặc định **70%**) và ngưỡng dự phòng (mặc định **95%**). Plugin xét cả cửa sổ **5 giờ** và **7 ngày**, rồi tìm tài khoản tiếp theo dưới ngưỡng theo thứ tự thêm. Nếu mọi tài khoản dùng được đều đã chạm ngưỡng chính, plugin dùng ngưỡng dự phòng. Tài khoản bị thu hồi refresh token được bỏ qua cho đến khi bạn thay token.
+
+Bật **Poll all accounts** để cập nhật phần trăm còn lại của từng tài khoản mỗi 2, 4, 10 hoặc 20 phút. Tính năng này tắt mặc định. **Refresh usage** đọc ngay một lượt. Mỗi phép đo dùng một yêu cầu Haiku ngắn cho mỗi tài khoản được kiểm tra. Plugin không gửi lại yêu cầu Claude đang lỗi.
 
 Chi tiết cách trao đổi và giới hạn của phiên Claude Code đang chạy nằm trong [tài liệu vận hành](docs/oauth-rotation.md).
 
@@ -90,16 +92,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.0
+   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.1
    ```
 
-   The `#v0.14.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.14.1` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.14.0 https://github.com/wolf-tp/orca-claude-accounts.git
+git clone --branch v0.14.1 https://github.com/wolf-tp/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```

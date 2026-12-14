@@ -43,6 +43,7 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
 
   let limited = false
   let genericThrottle = false
+  let weekly = {}
   const probed = []
   globalThis.fetch = async (_url, { headers }) => {
     const label = headers.Authorization.at('Bearer sk-ant-oat01-'.length)
@@ -52,6 +53,7 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
     return new Response('{}', { status: rejected ? 429 : 200, headers: {
       'anthropic-ratelimit-unified-status': rejected ? 'rejected' : 'allowed',
       'anthropic-ratelimit-unified-5h-utilization': rejected ? '1' : '0.1',
+      'anthropic-ratelimit-unified-7d-utilization': String(weekly[label] ?? 0.1),
       'anthropic-ratelimit-unified-5h-reset': String(Math.floor(Date.now() / 1000) + 3600)
     } })
   }
@@ -91,6 +93,27 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
   assert.equal(await store.readActiveToken(), 'sk-ant-oat01-C3')
   assert.equal((await store.status()).active.label, 'C')
   assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), calls + 'C2\n')
+
+  limited = false
+  genericThrottle = false
+  weekly = { A: 0.66, C: 0.72 }
+  await store.updateRotation({ threshold: 70, fallback: 95, pollAll: true, pollMinutes: 4 })
+  probed.length = 0
+  await store.maintainActiveAccount()
+  assert.deepEqual(probed, ['C', 'A'])
+  assert.equal((await store.status()).active.label, 'A')
+  assert.equal((await store.status()).accounts.find((account) => account.label === 'C').usage.sevenDay.percent, 72)
+  assert.ok((await store.status()).rotation.lastFullPollAt)
+
+  probed.length = 0
+  await store.maintainActiveAccount()
+  assert.deepEqual(probed, ['A'])
+  await store.updateRotation({ threshold: 65, fallback: 95, pollAll: true, pollMinutes: 4 })
+  assert.equal(await store.maintainActiveAccount(), null)
+  assert.equal((await store.status()).rotation.effectiveThreshold, 95)
+  weekly.A = 0.95
+  await store.maintainActiveAccount()
+  assert.equal((await store.status()).active.label, 'C')
 })
 
 test('independent processes cannot enter the account write lock concurrently', async (t) => {

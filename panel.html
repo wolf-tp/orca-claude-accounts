@@ -255,7 +255,8 @@
       .form .actions {
         margin-top: 0;
       }
-      input {
+      input:not([type="checkbox"]),
+      select {
         width: 100%;
         min-height: 28px;
         padding: 0 8px;
@@ -264,6 +265,18 @@
         background: var(--bg);
         color: var(--fg);
         font: inherit;
+      }
+      .rotation-form > label {
+        display: grid;
+        gap: 4px;
+      }
+      .rotation-form > .rotation-toggle {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .rotation-toggle input {
+        accent-color: var(--primary);
       }
       .hint,
       .note,
@@ -348,6 +361,7 @@
         var drafts = {} // input id -> text typed so far
         var openForm = null // { id, kind } with kind menu | rename | token | remove
         var addOpen = false
+        var rotationDraft = null
         var dirty = false // a newer snapshot arrived while a text field had focus
         var pointerIsDown = false // a mouse button, pen or finger is pressed right now
         // Writes queue behind a long token check on the worker, so they get Orca's maximum wait.
@@ -420,7 +434,7 @@
         // drawn when the field loses focus. Actions the user just took still render at once.
         function typing() {
           var focused = document.activeElement
-          return !!(focused && focused.tagName === 'INPUT' && document.getElementById('app').contains(focused))
+          return !!(focused && /^(INPUT|SELECT)$/.test(focused.tagName) && document.getElementById('app').contains(focused))
         }
 
         function renderUnlessTyping() {
@@ -454,20 +468,75 @@
         function mini(name, win) {
           var level = !win ? '' : win.percent >= 100 || win.status === 'rejected' ? ' full' : win.percent >= 80 ? ' high' : ''
           var fill = h('div', { class: 'mini-fill' + level })
-          fill.style.width = (win ? Math.min(win.percent, 100) : 0) + '%'
+          var remaining = win ? Math.round(Math.min(100, Math.max(0, 100 - win.percent)) * 10) / 10 : 0
+          fill.style.width = remaining + '%'
           return h('div', {}, [
             h('div', { class: 'mini-head' }, [
-              h('span', { text: name }),
-              h('span', { class: 'mini-pct' + level, text: win ? win.percent + '%' : '—' })
+              h('span', { text: name, title: win && win.resetsAt ? 'Resets ' + new Date(win.resetsAt).toLocaleString() : null }),
+              h('span', { class: 'mini-pct' + level, text: win ? remaining + '% left' : '—' })
             ]),
             h('div', { class: 'mini-track' }, [fill])
           ])
         }
 
         function usageView(usage) {
-          var box = h('div', { class: 'usage' }, [mini('5h', usage.fiveHour), mini('7d', usage.sevenDay)])
-          box.title = 'Usage read ' + new Date(usage.at).toLocaleString()
+          var box = h('div', { class: 'usage' }, [mini('5h', usage && usage.fiveHour), mini('7d', usage && usage.sevenDay)])
+          box.title = usage ? 'Usage read ' + new Date(usage.at).toLocaleString() : 'No usage reading'
           return box
+        }
+
+        function rotationView(rotation) {
+          var label = 'Switch at ' + rotation.effectiveThreshold + '% used'
+          if (rotation.effectiveThreshold !== rotation.threshold) label += ' (fallback)'
+          if (rotation.pollAll) label += ' · Poll every ' + rotation.pollMinutes + ' min'
+          if (!rotationDraft) {
+            return h('div', { class: 'toolbar' }, [
+              h('span', { class: 'hint', text: label }),
+              canEdit ? h('button', {
+                class: 'btn', text: 'Rotation settings', onclick: function () {
+                  rotationDraft = Object.assign({}, rotation)
+                  render()
+                }
+              }) : null,
+              rotation.pollAll && rotation.lastFullPollAt ? h('span', {
+                class: 'hint', text: 'Last poll ' + new Date(rotation.lastFullPollAt).toLocaleTimeString()
+              }) : null
+            ])
+          }
+          var draft = rotationDraft
+          var busy = !!pending.rotation
+          function percent(key, title) {
+            var field = h('input', { id: 'rotation-' + key, type: 'number', min: 1, max: 100, step: 1, disabled: busy })
+            field.value = draft[key]
+            field.addEventListener('input', function () { draft[key] = field.value })
+            return h('label', {}, [title, field])
+          }
+          var poll = h('input', { id: 'rotation-poll', type: 'checkbox', checked: draft.pollAll, disabled: busy })
+          poll.addEventListener('change', function () { draft.pollAll = poll.checked })
+          var intervals = h('select', { id: 'rotation-interval', disabled: busy }, rotation.pollIntervals.map(function (minutes) {
+            return h('option', { value: minutes, text: minutes + ' min', selected: Number(draft.pollMinutes) === minutes })
+          }))
+          intervals.addEventListener('change', function () { draft.pollMinutes = Number(intervals.value) })
+          return h('form', { class: 'form rotation-form', onsubmit: function (event) {
+            event.preventDefault()
+            call('accounts.rotation', {
+              threshold: Number(draft.threshold), fallback: Number(draft.fallback),
+              pollAll: draft.pollAll, pollMinutes: draft.pollMinutes
+            }, 'rotation').then(function (ok) {
+              if (ok) { rotationDraft = null; render() }
+            })
+          } }, [
+            percent('threshold', 'Switch at % used'),
+            percent('fallback', 'Fallback % used'),
+            h('label', { class: 'rotation-toggle' }, [poll, 'Poll all accounts']),
+            h('label', {}, ['Polling interval', intervals]),
+            errors.rotation ? h('div', { class: 'error', text: errors.rotation }) : null,
+            h('div', { class: 'actions' }, [
+              h('button', { class: 'btn primary', type: 'submit', text: 'Save settings', disabled: busy }),
+              h('button', { class: 'btn', type: 'button', text: 'Cancel', disabled: busy,
+                onclick: function () { rotationDraft = null; delete errors.rotation; render() } })
+            ])
+          ])
         }
 
         function closeForm() {
@@ -575,7 +644,7 @@
             h('div', { class: 'label', text: account.label }),
             h('div', { class: 'meta' }, meta)
           ])
-          if (account.usage) info.appendChild(usageView(account.usage))
+          info.appendChild(usageView(account.usage))
 
           var row = h('div', { class: 'row' + (account.active ? ' active' : '') }, [
             h('div', { class: 'row-main' }, [
@@ -679,6 +748,7 @@
             ])
           )
           if (errors.toolbar) app.appendChild(h('div', { class: 'error', text: errors.toolbar }))
+          if (snapshot.rotation) app.appendChild(rotationView(snapshot.rotation))
 
           if (none) {
             app.appendChild(

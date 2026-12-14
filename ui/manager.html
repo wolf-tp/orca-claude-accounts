@@ -722,9 +722,9 @@
         var wrap = el('div', 'ubar')
         var head = el('div', 'ubar-head')
         head.appendChild(el('span', 'ubar-name', name))
-        var pct = win ? Math.min(win.percent, 100) : 0
+        var pct = win ? Math.round(Math.min(100, Math.max(0, 100 - win.percent)) * 10) / 10 : 0
         var level = !win ? '' : win.percent >= 100 || win.status === 'rejected' ? ' full' : win.percent >= 80 ? ' high' : ''
-        head.appendChild(el('span', 'ubar-pct' + level, win ? win.percent + '%' : '—'))
+        head.appendChild(el('span', 'ubar-pct' + level, win ? pct + '% left' : '—'))
         wrap.appendChild(head)
         var track = el('div', 'ubar-track')
         var fill = el('div', 'ubar-fill' + level)
@@ -738,7 +738,7 @@
       function usageBlock(usage) {
         var block = el('div', 'usage')
         if (!usage) {
-          block.appendChild(el('span', 'usage-empty', autoUsageRunning ? 'Reading usage…' : 'Usage not read yet'))
+          block.appendChild(el('span', 'usage-empty', 'Usage not read yet'))
           return block
         }
         if (!usage.ok) {
@@ -750,31 +750,6 @@
         var stamp = el('span', 'usage-at', (usage.status === 'rejected' ? 'Limit reached · ' : '') + 'read ' + new Date(usage.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
         block.appendChild(stamp)
         return block
-      }
-
-      // Usage shows by default: read it when the page opens and keep it fresh
-      // while the page is visible. Each read is one tiny request per account.
-      var USAGE_MAX_AGE_MS = 5 * 60 * 1000
-      var autoUsageRunning = false
-      function usageIsStale() {
-        if (!state || !state.accounts.length) return false
-        return state.accounts.some(function (a) {
-          return !a.usage || Date.now() - Date.parse(a.usage.at) > USAGE_MAX_AGE_MS
-        })
-      }
-      function autoUsage() {
-        if (autoUsageRunning || busy || document.hidden || !usageIsStale()) return
-        autoUsageRunning = true
-        render()
-        request('POST', 'usage', {})
-          .then(function (result) {
-            state = result.state
-          })
-          .catch(function () {})
-          .finally(function () {
-            autoUsageRunning = false
-            render()
-          })
       }
 
       function runUsage(body) {
@@ -1010,14 +985,13 @@
         })
       })
 
-      refresh().then(autoUsage)
-      setInterval(autoUsage, 60 * 1000)
+      refresh()
       // Follow Orca theme changes and edits made from the CLI or palette commands.
       setInterval(function () {
         if (!document.hidden && !$('dialog').open) refresh()
       }, 3000)
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) refresh().then(autoUsage)
+        if (!document.hidden) refresh()
       })
     </script>
   </body>
