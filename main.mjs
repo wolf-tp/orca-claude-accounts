@@ -16,8 +16,10 @@ import { createTokenChangeGate } from './lib/token-change-gate.mjs'
 import { createWriteQueue } from './lib/write-queue.mjs'
 
 const SLOT_COUNT = 5
+const OAUTH_POLL_MS = 2 * 60_000
 
 let watchers = []
+let oauthTimer
 
 export default function activate(orca) {
   const notify = (title, body) =>
@@ -49,6 +51,23 @@ export default function activate(orca) {
   // One queue for everything that writes the store: panel handlers and the
   // switching commands below, so a slow panel write cannot be undone by a command.
   const serial = createWriteQueue()
+  let maintaining = false
+  const maintain = async () => {
+    if (maintaining) return
+    maintaining = true
+    try {
+      const account = await serial(() => store.maintainActiveAccount())
+      if (account) await notify('Claude account switched', `Now using ${account.label}.`)
+    } catch {
+      orca.log('Could not check the active Claude OAuth account. The next scheduled check will retry.')
+    } finally {
+      maintaining = false
+    }
+  }
+  clearInterval(oauthTimer)
+  oauthTimer = setInterval(() => void maintain(), OAUTH_POLL_MS)
+  oauthTimer.unref?.()
+  void maintain()
 
   // Panel requests. Each handler returns the fresh snapshot.
   const api = createAccountsApi(store, { onChange: () => void publisher.refresh(), serial, log: orca.log })
@@ -152,7 +171,7 @@ export default function activate(orca) {
   store
     .status()
     .then((snapshot) => {
-      const expiring = snapshot.accounts.filter((account) => account.daysLeft <= store.EXPIRY_WARNING_DAYS)
+      const expiring = snapshot.accounts.filter((account) => !account.oauth && account.daysLeft <= store.EXPIRY_WARNING_DAYS)
       if (expiring.length) {
         return notify(
           'Claude tokens expiring',
@@ -164,6 +183,7 @@ export default function activate(orca) {
 }
 
 export function deactivate() {
+  clearInterval(oauthTimer)
   for (const watcher of watchers) watcher.close()
   watchers = []
 }

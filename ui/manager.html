@@ -592,11 +592,15 @@
           <input
             id="i-token"
             type="password"
-            placeholder="sk-ant-oat01-…"
+            placeholder="Refresh token, sk-ant-ort01-…"
             autocomplete="off"
             spellcheck="false"
           />
-          <span class="hint">Checked with Anthropic before saving (uses no quota), then kept in your system's secret store. It is never shown again.</span>
+          <span class="hint">Paste a Claude OAuth refresh token or a setup token.</span>
+        </div>
+        <div class="field" id="f-scopes">
+          <label for="i-scopes">Original OAuth scopes (optional)</label>
+          <input id="i-scopes" type="text" maxlength="500" autocomplete="off" spellcheck="false" />
         </div>
         <label class="check" id="f-activate"><input id="i-activate" type="checkbox" checked /> Switch to it now</label>
         <div class="error" id="d-error"></div>
@@ -936,16 +940,18 @@
           mode === 'rename'
             ? 'Only the label changes; the token stays.'
             : mode === 'token'
-              ? 'Paste a new claude setup-token token for "' + account.label + '".'
+              ? 'Paste a replacement token for "' + account.label + '".'
               : mode === 'remove'
                 ? 'Remove "' + account.label + '" and delete its stored token?' +
                   (account.active ? ' It is in use: Claude Code will fall back to /login.' : '')
                 : spec.desc
         $('f-label').hidden = spec.fields.indexOf('label') < 0
         $('f-token').hidden = spec.fields.indexOf('token') < 0
+        $('f-scopes').hidden = $('f-token').hidden
         $('f-activate').hidden = spec.fields.indexOf('activate') < 0
         $('i-label').value = mode === 'rename' ? account.label : ''
         $('i-token').value = ''
+        $('i-scopes').value = ''
         $('i-activate').checked = true
         $('d-error').textContent = ''
         $('d-ok').textContent = spec.ok
@@ -966,11 +972,12 @@
         var id = dialogAccount && dialogAccount.id
         var body =
           dialogMode === 'add'
-            ? { label: $('i-label').value, token: $('i-token').value, activate: $('i-activate').checked }
+            ? { label: $('i-label').value, token: $('i-token').value, scopes: $('i-scopes').value, activate: $('i-activate').checked }
             : dialogMode === 'rename'
               ? { id: id, label: $('i-label').value }
-              : { id: id, token: $('i-token').value }
+              : { id: id, token: $('i-token').value, scopes: $('i-scopes').value }
         if (dialogMode === 'remove') body = { id: id }
+        $('i-token').value = ''
         $('d-ok').disabled = true
         if (dialogMode === 'add' || dialogMode === 'token') $('d-ok').textContent = 'Checking token…'
         act(dialogMode, body)

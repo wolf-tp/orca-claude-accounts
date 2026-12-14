@@ -442,6 +442,10 @@
         }
 
         function expiryBadge(account) {
+          if (account.oauth && account.expiresAt) {
+            var left = Math.ceil((account.expiresAt - Date.now()) / 60000)
+            return left <= 0 ? badge('access expired', 'bad') : badge('access: ' + left + ' min', left <= 15 ? 'warn' : '')
+          }
           if (account.expiry === 'expired') return badge('expired ' + -account.daysLeft + 'd ago', 'bad')
           if (account.expiry === 'soon') return badge('expires in ' + account.daysLeft + 'd', 'warn')
           return badge(account.daysLeft + 'd left')
@@ -502,19 +506,24 @@
           }
           if (kind === 'token') {
             var tokenId = 'token-' + key
+            var scopesId = 'scopes-' + key
             return h('div', { class: 'form' }, [
-              input(tokenId, { type: 'password', placeholder: 'sk-ant-oat01-…', 'aria-label': 'New token' }),
-              h('div', { class: 'hint', text: 'Run `claude setup-token`, then paste the result.' }),
+              input(tokenId, { type: 'password', placeholder: account.oauth ? 'sk-ant-ort01-…' : 'sk-ant-ort01-… or sk-ant-oat01-…', 'aria-label': 'New token' }),
+              input(scopesId, { placeholder: 'Original OAuth scopes (optional)', 'aria-label': 'OAuth scopes' }),
               h('div', { class: 'actions' }, [
                 h('button', {
                   class: 'btn primary', text: busy ? 'Checking…' : 'Save token', disabled: busy,
                   onclick: function () {
-                    call('accounts.updateToken', { id: key, token: drafts[tokenId] }, key).then(function (ok) {
-                      if (ok) { delete drafts[tokenId]; openForm = null; render() }
+                    var token = (drafts[tokenId] || '').trim()
+                    var useOAuth = account.oauth || token.indexOf('sk-ant-ort') === 0
+                    var request = useOAuth ? { id: key, refreshToken: token, scopes: drafts[scopesId] } : { id: key, token: token }
+                    delete drafts[tokenId]
+                    call(useOAuth ? 'accounts.importRefresh' : 'accounts.updateToken', request, key).then(function (ok) {
+                      if (ok) { delete drafts[scopesId]; openForm = null; render() }
                     })
                   }
                 }),
-                h('button', { class: 'btn', text: 'Cancel', onclick: function () { delete drafts[tokenId]; closeForm() } })
+                h('button', { class: 'btn', text: 'Cancel', onclick: function () { delete drafts[tokenId]; delete drafts[scopesId]; closeForm() } })
               ])
             ])
           }
@@ -538,6 +547,8 @@
           var busy = !!pending[key]
           var meta = []
           meta.push(expiryBadge(account))
+          if (account.refreshState === 'rejected') meta.push(badge('replace refresh token', 'bad'))
+          if (account.refreshState === 'retrying') meta.push(badge('refresh retry pending', 'warn'))
           if (account.checkState === 'invalid') meta.push(badge('token rejected', 'bad'))
 
           var side = [
@@ -588,21 +599,26 @@
           return h('div', { class: 'add' }, [
             h('div', { class: 'form', style: 'border-top:0;margin-top:0;padding-top:0' }, [
               input('add-label', { placeholder: 'Label, e.g. Work', 'aria-label': 'Label', maxlength: '80' }),
-              input('add-token', { type: 'password', placeholder: 'sk-ant-oat01-…', 'aria-label': 'Token' }),
-              h('div', { class: 'hint', text: 'Run `claude setup-token`, then paste the result.' }),
+              input('add-token', { type: 'password', placeholder: 'Refresh token, sk-ant-ort01-…', 'aria-label': 'Refresh token or setup token' }),
+              input('add-scopes', { placeholder: 'Original OAuth scopes (optional)', 'aria-label': 'OAuth scopes' }),
               errors.add ? h('div', { class: 'error', text: errors.add }) : null,
               h('div', { class: 'actions' }, [
                 h('button', {
                   class: 'btn primary', text: busy ? 'Checking…' : 'Add', disabled: busy,
                   onclick: function () {
-                    call('accounts.add', { label: drafts['add-label'], token: drafts['add-token'] }, 'add').then(function (ok) {
-                      if (ok) { delete drafts['add-label']; delete drafts['add-token']; addOpen = false; render() }
+                    var token = (drafts['add-token'] || '').trim()
+                    var oauth = token.indexOf('sk-ant-oat') !== 0
+                    var label = drafts['add-label']
+                    var request = oauth ? { label: label, refreshToken: token, scopes: drafts['add-scopes'] } : { label: label, token: token }
+                    delete drafts['add-token']
+                    call(oauth ? 'accounts.importRefresh' : 'accounts.add', request, 'add').then(function (ok) {
+                      if (ok) { delete drafts['add-label']; delete drafts['add-scopes']; addOpen = false; render() }
                     })
                   }
                 }),
                 h('button', {
                   class: 'btn', text: 'Cancel',
-                  onclick: function () { delete drafts['add-label']; delete drafts['add-token']; delete errors.add; addOpen = false; render() }
+                  onclick: function () { delete drafts['add-label']; delete drafts['add-token']; delete drafts['add-scopes']; delete errors.add; addOpen = false; render() }
                 })
               ])
             ])
