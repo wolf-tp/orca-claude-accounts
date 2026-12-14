@@ -202,6 +202,17 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
   assert.equal(await store.readActiveToken(), 'sk-ant-oat01-A1')
   assert.deepEqual(probed, ['A'])
   assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), calls + 'C2\nC3\nC4\n')
+
+  const revokedPair = await readFile(secretPath, 'utf8')
+  await assert.rejects(store.refreshOAuthAccount('C'), /Claude rejected the refresh token/)
+  assert.equal(await readFile(secretPath, 'utf8'), revokedPair)
+  assert.equal(await store.readActiveToken(), 'sk-ant-oat01-A1')
+  await assert.rejects(store.currentAccessToken('C'), /access token has expired/)
+
+  await store.refreshOAuthAccount('A')
+  assert.equal(await store.currentAccessToken('A'), 'sk-ant-oat01-A2')
+  assert.equal(await store.readActiveToken(), 'sk-ant-oat01-A2')
+  assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), calls + 'C2\nC3\nC4\nC4\nA1\n')
 })
 
 test('independent processes cannot enter the account write lock concurrently', async (t) => {

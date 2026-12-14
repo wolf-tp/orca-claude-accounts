@@ -5,6 +5,7 @@
 // "Manage Accounts…" still opens the full manager page (removed in a later release).
 import { dirname } from 'node:path'
 import { createAccountsApi } from './lib/accounts-api.mjs'
+import { copyToHostClipboard } from './lib/clipboard.mjs'
 import { openUrl } from './lib/open-in-orca.mjs'
 import { createChangePublisher } from './lib/publisher.mjs'
 import { ensureManagerServer } from './lib/server-process.mjs'
@@ -100,7 +101,11 @@ export default function activate(orca) {
   void maintenance.schedule()
 
   // Panel requests. Each handler returns the fresh snapshot.
-  const api = createAccountsApi(store, { onChange: () => void publisher.refresh(), serial, log: orca.log })
+  const copyAccessToken = async (token) => {
+    await copyToHostClipboard(token)
+    void notify('Claude Accounts', 'Access token copied to the host clipboard.')
+  }
+  const api = createAccountsApi(store, { onChange: () => void publisher.refresh(), serial, log: orca.log, copyAccessToken })
   for (const [name, handler] of Object.entries(api)) {
     orca.panels.handle(name, (input) => handler(input))
   }

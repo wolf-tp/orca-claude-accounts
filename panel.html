@@ -554,6 +554,14 @@
           var kind = openForm.kind
           if (kind === 'menu') {
             return h('div', { class: 'menu' }, [
+              account.oauth ? h('button', {
+                class: 'btn', text: 'Refresh access token', disabled: busy,
+                onclick: function () { call('accounts.refreshToken', { id: key }, key) }
+              }) : null,
+              h('button', {
+                class: 'btn', text: 'Copy access token', disabled: busy,
+                onclick: function () { call('accounts.copyToken', { id: key }, key) }
+              }),
               h('button', { class: 'btn', text: 'Rename', onclick: function () { openForm = { id: key, kind: 'rename' }; render() } }),
               h('button', { class: 'btn', text: 'Update token', onclick: function () { openForm = { id: key, kind: 'token' }; render() } }),
               h('button', { class: 'btn danger', text: 'Remove', onclick: function () { openForm = { id: key, kind: 'remove' }; render() } })

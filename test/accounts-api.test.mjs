@@ -45,6 +45,23 @@ test('use passes the account id and returns a fresh snapshot', async () => {
   assert.equal(seen.length, 1)
 })
 
+test('token actions refresh explicitly and copy through the host without returning secrets', async () => {
+  const store = fakeStore()
+  const token = 'sk-ant-oat01-fixture'
+  store.refreshOAuthAccount = async (id) => store.calls.push(`refresh:${id}`)
+  store.currentAccessToken = async (id) => {
+    store.calls.push(`read:${id}`)
+    return token
+  }
+  const clipboard = []
+  const api = createAccountsApi(store, { copyAccessToken: async (value) => clipboard.push(value) })
+  const refresh = await api['accounts.refreshToken']({ id: 'acct-1' })
+  const copy = await api['accounts.copyToken']({ id: 'acct-1' })
+  assert.deepEqual(store.calls, ['refresh:acct-1', 'read:acct-1'])
+  assert.deepEqual(clipboard, [token])
+  assert.equal(JSON.stringify([refresh, copy]).includes(token), false)
+})
+
 test('add, rename, update, remove and check reach the store with their arguments', async () => {
   const store = fakeStore()
   const api = createAccountsApi(store)
