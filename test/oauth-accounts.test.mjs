@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -24,6 +24,11 @@ test('imports, uses and rotates OAuth accounts, skipping a revoked refresh and e
     PATH: `${root}:${env.PATH}`,
     OAUTH_TEST_CALLS: join(root, 'calls')
   })
+  const fullScopes = ['user:profile', 'user:inference', 'user:sessions:claude_code', 'user:mcp_servers']
+  await mkdir(join(root, '.claude'))
+  await writeFile(join(root, '.claude', '.credentials.json'), JSON.stringify({
+    claudeAiOauth: { refreshToken: 'sk-ant-ort01-A0', scopes: fullScopes }
+  }))
   await writeFile(join(root, 'claude'), `#!/usr/bin/env node
 const fs = require('node:fs')
 const path = require('node:path')
@@ -31,13 +36,18 @@ const { CLAUDE_CONFIG_DIR, CLAUDE_CODE_OAUTH_REFRESH_TOKEN, CLAUDE_CODE_OAUTH_SC
 const [, label, generation] = /sk-ant-ort01-([ABC])(\\d+)/.exec(CLAUDE_CODE_OAUTH_REFRESH_TOKEN)
 const next = Number(generation) + 1
 fs.appendFileSync(OAUTH_TEST_CALLS, label + generation + '\\n')
+const scopes = CLAUDE_CODE_OAUTH_SCOPES.split(' ')
+if (scopes.includes('user:mcp_servers') !== (label === 'A')) {
+  console.error('invalid_scope')
+  process.exit(1)
+}
 if ((label === 'B' && next > 1) || (label === 'C' && next > 4)) {
   console.error('invalid_grant')
   process.exit(1)
 }
 fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringify({ claudeAiOauth: {
   accessToken: 'sk-ant-oat01-' + label + next, refreshToken: 'sk-ant-ort01-' + label + next,
-  expiresAt: Date.now() + 60 * 60_000, scopes: CLAUDE_CODE_OAUTH_SCOPES.split(' ')
+  expiresAt: Date.now() + 60 * 60_000, scopes
 }}), { mode: 0o600 })
 `, { mode: 0o700 })
 

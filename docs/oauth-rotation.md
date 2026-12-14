@@ -1,6 +1,6 @@
 # Làm mới OAuth và chuyển tài khoản
 
-Panel và trang quản lý nhận refresh token cùng scope gốc (tùy chọn). Mặc định dùng `user:profile user:inference user:sessions:claude_code`. Claude Code có thể yêu cầu scope gốc khác tùy token. Mỗi lần trao đổi thành công sẽ thay refresh token cũ.
+Panel và trang quản lý nhận refresh token cùng scope gốc (tùy chọn). Khi bỏ trống scope, plugin dùng scope đã lưu nếu token khớp với hồ sơ Claude Code mặc định trên máy. Với token không khớp, mặc định là `user:profile user:inference user:sessions:claude_code`. Nếu token từ hồ sơ khác được cấp bộ scope khác, hãy nhập bộ scope gốc. Mỗi lần trao đổi thành công sẽ thay refresh token cũ.
 
 1. `lib/store-lock.mjs` khóa các thao tác ghi giữa plugin, trình quản lý và CLI của fork. Mọi lần làm mới đọc lại bộ token trong kho bảo mật sau khi lấy khóa.
 2. `lib/oauth.mjs: exchangeOAuth` gọi Claude Code CLI trong hồ sơ tạm riêng. Chương trình chỉ chuyển refresh token cho tiến trình con qua môi trường. Nó đọc kết quả từ Keychain hoặc tệp dự phòng do CLI tạo ra và chỉ xóa dữ liệu tạm sau khi lưu thành công. Nếu lần lưu bị gián đoạn, lần thử với cùng refresh token có thể lấy lại kết quả CLI đã ghi.
