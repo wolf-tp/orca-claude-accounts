@@ -32,6 +32,41 @@ test('the panel only calls handlers the worker registers', async () => {
   for (const name of called) assert.ok(registered.has(name), `panel calls ${name}, which the worker does not handle`)
 })
 
+test('OAuth add and replace submit valid JSON when optional scopes are untouched', () => {
+  const buttons = new Map()
+  const requests = []
+  const window = { orca: { plugin: { request(name, input) {
+    requests.push({ name, fields: Object.entries(input) })
+    return Promise.resolve({})
+  } } } }
+  const document = { createElement() {
+    return {
+      appendChild() {}, setAttribute() {},
+      addEventListener(event, callback) {
+        if (event === 'click') buttons.set(this.textContent, callback)
+      }
+    }
+  } }
+  const source = scripts[0].replace('        render()\n        if (ready) {', `
+        render = function () {}
+        addOpen = true
+        drafts['add-label'] = 'Work'
+        drafts['add-token'] = 'sk-ant-ort01-fixture'
+        addView()
+        openForm = { id: 'work', kind: 'token' }
+        drafts['token-work'] = 'sk-ant-ort01-replacement'
+        formFor({ id: 'work', oauth: true })
+        return
+        if (ready) {`)
+  vm.runInNewContext(source, { window, document })
+  buttons.get('Add')()
+  buttons.get('Save token')()
+  assert.deepEqual(requests, [
+    { name: 'accounts.importRefresh', fields: [['label', 'Work'], ['refreshToken', 'sk-ant-ort01-fixture']] },
+    { name: 'accounts.importRefresh', fields: [['id', 'work'], ['refreshToken', 'sk-ant-ort01-replacement']] }
+  ])
+})
+
 test('the panel listens for the event the worker pushes', async () => {
   const worker = await readFile(new URL('../main.mjs', import.meta.url), 'utf8')
   assert.ok(worker.includes("'accounts.changed'"))

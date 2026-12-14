@@ -5,10 +5,10 @@ inside [Orca](https://github.com/stablyai/orca) — work, personal, team seats �
 logging in and out. Accounts can use Claude OAuth refresh tokens or long-lived
 tokens from `claude setup-token`.
 
-## Bản fork OAuth 0.14.2
+## Bản fork OAuth 0.14.3
 
 1. Tắt plugin Claude Accounts của baroned1707. Hai bản dùng chung danh sách tài khoản và cùng ghi cấu hình Claude Code.
-2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.2`.
+2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.3`.
 3. Mở panel **Claude Accounts → Add account**, đặt tên và dán refresh token `sk-ant-ort01-…`. Để trống scope nếu token có các scope mặc định của bản fork. Nếu scope khác, nhập các scope gốc mà token được cấp.
 4. Tài khoản đầu tiên được chọn tự động khi danh sách còn trống. Nếu đã có tài khoản, bấm **Use** để chọn. Thêm các tài khoản dự phòng theo thứ tự muốn chuyển.
 
@@ -92,16 +92,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.2
+   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.3
    ```
 
-   The `#v0.14.2` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.14.3` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.14.2 https://github.com/wolf-tp/orca-claude-accounts.git
+git clone --branch v0.14.3 https://github.com/wolf-tp/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```

@@ -399,8 +399,12 @@
           pending[key] = true
           delete errors[key]
           render()
+          // Orca requires JSON values; untouched optional fields are undefined.
+          var payload = Object.fromEntries(Object.entries(input || {}).filter(function (entry) {
+            return entry[1] !== undefined
+          }))
           return api.plugin
-            .request(name, input || {}, { timeoutMs: WRITE_TIMEOUT_MS })
+            .request(name, payload, { timeoutMs: WRITE_TIMEOUT_MS })
             .then(function (fresh) {
               accept(fresh)
               return true
