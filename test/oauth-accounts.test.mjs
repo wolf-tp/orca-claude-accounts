@@ -1,11 +1,43 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
+import { exchangeOAuth } from '../lib/oauth.mjs'
 import * as store from '../lib/store.mjs'
+
+test('recovers a staged Mac OAuth pair by its unique service without exchanging again', { skip: process.platform !== 'darwin' }, async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'accounts-stage-test-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const credentials = { refreshToken: 'sk-ant-ort01-original', scopes: 'user:inference' }
+  const pair = {
+    accessToken: 'sk-ant-oat01-new', refreshToken: 'sk-ant-ort01-new',
+    expiresAt: Date.now() + 60_000, scopes: ['user:inference']
+  }
+  const calls = []
+  const execute = async (file, args) => {
+    calls.push([file, ...args])
+    assert.equal(file, '/usr/bin/security', 'staged recovery must never run login')
+    assert.ok(!args.includes('-a'), 'the CLI chooses the Keychain account')
+    return { stdout: JSON.stringify({ claudeAiOauth: pair }) }
+  }
+  const result = await exchangeOAuth(root, credentials, { execute, recoverOnly: true })
+  assert.equal(result.pair.refreshToken, pair.refreshToken)
+  const dir = await realpath(join(root, 'oauth-exchange', createHash('sha256').update(credentials.refreshToken).digest('hex')))
+  const service = 'Claude Code-credentials-' + createHash('sha256').update(dir).digest('hex').slice(0, 8)
+  assert.deepEqual(calls, [['/usr/bin/security', 'find-generic-password', '-w', '-s', service]])
+  await result.clearStage()
+  assert.deepEqual(calls[1], ['/usr/bin/security', 'delete-generic-password', '-s', service])
+  const readMissing = async (file, args) => {
+    assert.deepEqual([file, ...args], calls[0])
+    throw new Error('Keychain item not found')
+  }
+  await assert.rejects(exchangeOAuth(root, credentials, { execute: readMissing, recoverOnly: true }),
+    /No recoverable Claude OAuth exchange was found/)
+})
 
 test('imports, uses and rotates OAuth accounts, skipping a revoked refresh and exhausted quotas', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'accounts-oauth-test-'))
