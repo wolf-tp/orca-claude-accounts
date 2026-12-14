@@ -16,10 +16,53 @@ import { createTokenChangeGate } from './lib/token-change-gate.mjs'
 import { createWriteQueue } from './lib/write-queue.mjs'
 
 const SLOT_COUNT = 5
-const OAUTH_POLL_MS = 2 * 60_000
+const MAINTENANCE_RETRY_MS = 60_000
 
 let watchers = []
-let oauthTimer
+let stopMaintenance = () => {}
+
+function startMaintenance(serial, notify, log) {
+  let timer
+  let generation = 0
+  let running = false
+  let stopped = false
+
+  async function schedule(minimumDelay = 0) {
+    if (stopped || running) return
+    const revision = ++generation
+    clearTimeout(timer)
+    const next = await store.nextMaintenanceAt().catch(() => {
+      log('Could not read the Claude account maintenance schedule. Retrying in one minute.')
+      return Date.now() + MAINTENANCE_RETRY_MS
+    })
+    if (stopped || revision !== generation || next === null) return
+    timer = setTimeout(run, Math.max(minimumDelay, next - Date.now()))
+    timer.unref?.()
+  }
+
+  async function run() {
+    running = true
+    let delay = 0
+    try {
+      const account = await serial(() => store.maintainActiveAccount())
+      if (account) void notify('Claude account switched', `Now using ${account.label}.`)
+    } catch {
+      delay = MAINTENANCE_RETRY_MS
+      log('Could not maintain the active Claude account. Retrying in one minute.')
+    } finally {
+      running = false
+      void schedule(delay)
+    }
+  }
+
+  return {
+    schedule,
+    stop() {
+      stopped = true
+      clearTimeout(timer)
+    }
+  }
+}
 
 export default function activate(orca) {
   const notify = (title, body) =>
@@ -51,23 +94,10 @@ export default function activate(orca) {
   // One queue for everything that writes the store: panel handlers and the
   // switching commands below, so a slow panel write cannot be undone by a command.
   const serial = createWriteQueue()
-  let maintaining = false
-  const maintain = async () => {
-    if (maintaining) return
-    maintaining = true
-    try {
-      const account = await serial(() => store.maintainActiveAccount())
-      if (account) await notify('Claude account switched', `Now using ${account.label}.`)
-    } catch {
-      orca.log('Could not check the active Claude OAuth account. The next scheduled check will retry.')
-    } finally {
-      maintaining = false
-    }
-  }
-  clearInterval(oauthTimer)
-  oauthTimer = setInterval(() => void maintain(), OAUTH_POLL_MS)
-  oauthTimer.unref?.()
-  void maintain()
+  stopMaintenance()
+  const maintenance = startMaintenance(serial, notify, orca.log)
+  stopMaintenance = maintenance.stop
+  void maintenance.schedule()
 
   // Panel requests. Each handler returns the fresh snapshot.
   const api = createAccountsApi(store, { onChange: () => void publisher.refresh(), serial, log: orca.log })
@@ -79,7 +109,7 @@ export default function activate(orca) {
     if (account) {
       await notify(
         `Claude account → ${account.label}`,
-        'Running and new Claude Code sessions now use this account.'
+        'Claude Code configuration updated. Reopen any session still using the previous account.'
       )
     } else {
       await notify('Claude account → default login', 'Token removed; Claude Code falls back to /login.')
@@ -115,7 +145,10 @@ export default function activate(orca) {
   watchers = [
     watchFiles({
       targets: [{ dir: store.configDir(), names: ['accounts.json'] }],
-      onChange: () => void publisher.refresh()
+      onChange: () => {
+        void publisher.refresh()
+        void maintenance.schedule()
+      }
     }),
     watchFiles({
       targets: [{ dir: dirname(store.claudeSettingsPath()), names: ['settings.json'] }],
@@ -183,7 +216,7 @@ export default function activate(orca) {
 }
 
 export function deactivate() {
-  clearInterval(oauthTimer)
+  stopMaintenance()
   for (const watcher of watchers) watcher.close()
   watchers = []
 }

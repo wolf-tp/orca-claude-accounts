@@ -31,7 +31,7 @@ const { CLAUDE_CONFIG_DIR, CLAUDE_CODE_OAUTH_REFRESH_TOKEN, CLAUDE_CODE_OAUTH_SC
 const [, label, generation] = /sk-ant-ort01-([ABC])(\\d+)/.exec(CLAUDE_CODE_OAUTH_REFRESH_TOKEN)
 const next = Number(generation) + 1
 fs.appendFileSync(OAUTH_TEST_CALLS, label + generation + '\\n')
-if (label === 'B' && next > 1) {
+if ((label === 'B' && next > 1) || (label === 'C' && next > 4)) {
   console.error('invalid_grant')
   process.exit(1)
 }
@@ -63,7 +63,8 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
   }
   await store.useAccount('A')
   assert.equal(await store.readActiveToken(), 'sk-ant-oat01-A1')
-  await store.maintainActiveAccount()
+  const runQuotaCheck = () => store.maintainActiveAccount({ scheduled: false })
+  await runQuotaCheck()
   assert.deepEqual(probed, ['A'])
   assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), 'A0\nB0\nC0\n')
 
@@ -75,7 +76,7 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
     if (account.label !== 'A') await writeFile(secretPath, JSON.stringify({ ...pair, expiresAt: 1 }))
   }
   limited = true
-  await Promise.all([store.maintainActiveAccount(), store.maintainActiveAccount()])
+  await Promise.all([runQuotaCheck(), runQuotaCheck()])
   assert.equal(await store.readActiveToken(), 'sk-ant-oat01-C2')
   const state = await store.status()
   assert.equal(state.active.label, 'C')
@@ -89,7 +90,7 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
   const pair = JSON.parse(await readFile(secretPath, 'utf8'))
   await writeFile(secretPath, JSON.stringify({ ...pair, expiresAt: 1 }))
   genericThrottle = true
-  assert.equal(await store.maintainActiveAccount(), null)
+  assert.equal(await runQuotaCheck(), null)
   assert.equal(await store.readActiveToken(), 'sk-ant-oat01-C3')
   assert.equal((await store.status()).active.label, 'C')
   assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), calls + 'C2\n')
@@ -99,21 +100,66 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
   weekly = { A: 0.66, C: 0.72 }
   await store.updateRotation({ threshold: 70, fallback: 95, pollAll: true, pollMinutes: 4 })
   probed.length = 0
-  await store.maintainActiveAccount()
+  await runQuotaCheck()
   assert.deepEqual(probed, ['C', 'A'])
   assert.equal((await store.status()).active.label, 'A')
   assert.equal((await store.status()).accounts.find((account) => account.label === 'C').usage.sevenDay.percent, 72)
   assert.ok((await store.status()).rotation.lastFullPollAt)
 
   probed.length = 0
-  await store.maintainActiveAccount()
+  await runQuotaCheck()
   assert.deepEqual(probed, ['A'])
   await store.updateRotation({ threshold: 65, fallback: 95, pollAll: true, pollMinutes: 4 })
-  assert.equal(await store.maintainActiveAccount(), null)
+  assert.equal(await runQuotaCheck(), null)
   assert.equal((await store.status()).rotation.effectiveThreshold, 95)
   weekly.A = 0.95
-  await store.maintainActiveAccount()
+  await runQuotaCheck()
   assert.equal((await store.status()).active.label, 'C')
+
+  const persisted = await store.loadMetadata()
+  const current = persisted.accounts.find((account) => account.id === persisted.active)
+  const now = Date.now()
+  current.expiresAt = now + 4 * 60_000
+  current.lastQuotaPollAt = new Date(now).toISOString()
+  persisted.lastFullPollAt = new Date(now - 5 * 60_000).toISOString()
+  const currentPair = JSON.parse(await readFile(secretPath, 'utf8'))
+  await writeFile(secretPath, JSON.stringify({ ...currentPair, expiresAt: current.expiresAt }))
+  await writeFile(store.metadataPath(), JSON.stringify(persisted))
+
+  probed.length = 0
+  assert.equal(await store.maintainActiveAccount(), null)
+  assert.deepEqual(probed, ['A'])
+  assert.equal(await store.readActiveToken(), 'sk-ant-oat01-C4')
+  const renewed = (await store.status()).active
+  assert.ok(renewed.expiresAt > current.expiresAt)
+  assert.equal(renewed.lastQuotaPollAt, current.lastQuotaPollAt)
+
+  probed.length = 0
+  assert.equal(await store.maintainActiveAccount(), null)
+  assert.deepEqual(probed, [])
+  assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), calls + 'C2\nC3\n')
+
+  async function changeActiveExpiry(expiresAt) {
+    const meta = await store.loadMetadata()
+    const account = meta.accounts.find((entry) => entry.id === meta.active)
+    account.expiresAt = expiresAt
+    const pair = JSON.parse(await readFile(secretPath, 'utf8'))
+    await writeFile(secretPath, JSON.stringify({ ...pair, expiresAt }))
+    await writeFile(store.metadataPath(), JSON.stringify(meta))
+  }
+
+  const revokedExpiry = Date.now() + 4 * 60_000
+  await changeActiveExpiry(revokedExpiry)
+  assert.equal(await store.maintainActiveAccount(), null)
+  assert.equal(await store.readActiveToken(), 'sk-ant-oat01-C4')
+  assert.equal((await store.status()).active.refreshFailure.rejected, true)
+  assert.deepEqual(probed, [])
+
+  t.mock.method(Date, 'now', () => revokedExpiry + 1000)
+  assert.equal((await store.maintainActiveAccount()).label, 'A')
+  assert.equal(await store.readActiveToken(), 'sk-ant-oat01-A1')
+  assert.deepEqual(probed, ['A'])
+  assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), calls + 'C2\nC3\nC4\n')
 })
 
 test('independent processes cannot enter the account write lock concurrently', async (t) => {
