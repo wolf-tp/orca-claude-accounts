@@ -62,6 +62,28 @@ test('token actions refresh explicitly and copy through the host without returni
   assert.equal(JSON.stringify([refresh, copy]).includes(token), false)
 })
 
+test('account inspection returns only requested metadata and apply uses the saved token', async () => {
+  const store = fakeStore()
+  store.checkAccounts = async (id, options) => {
+    assert.equal(id, 'acct-1')
+    assert.deepEqual(options, { currentOnly: true })
+    return [{
+      lastCheck: { state: 'valid', orgId: 'org-1', at: '2026-01-01T00:00:00Z', message: 'private' },
+      orgId: 'org-1', email: 'user@example.com', accessToken: 'secret'
+    }]
+  }
+  store.applyAccount = async (id) => store.calls.push(`apply:${id}`)
+  const api = createAccountsApi(store)
+  const result = await api['accounts.inspect']({ id: 'acct-1' })
+  assert.deepEqual(result.inspection, {
+    state: 'valid', orgId: 'org-1', email: 'user@example.com', at: '2026-01-01T00:00:00Z', tokenUpdatedAt: null
+  })
+  assert.doesNotMatch(JSON.stringify(result), /private|secret/)
+  await api['accounts.apply']({ id: 'acct-1' })
+  assert.deepEqual(store.calls, ['apply:acct-1'])
+  await assert.rejects(api['accounts.inspect']({}), /Select an account first/)
+})
+
 test('add, rename, update, remove and check reach the store with their arguments', async () => {
   const store = fakeStore()
   const api = createAccountsApi(store)

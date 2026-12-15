@@ -358,6 +358,8 @@
         var lastSeq = null // highest snapshot number seen; older replies and pushes are dropped
         var pending = {} // key -> true while a request for that key is running
         var errors = {} // key -> last error message
+        var applied = null
+        var inspection = null
         var drafts = {} // input id -> text typed so far
         var openForm = null // { id, kind } with kind menu | rename | token | remove
         var addOpen = false
@@ -398,6 +400,8 @@
         function call(name, input, key) {
           pending[key] = true
           delete errors[key]
+          if (applied === key) applied = null
+          if (name === 'accounts.inspect') inspection = null
           render()
           // Orca requires JSON values; untouched optional fields are undefined.
           var payload = Object.fromEntries(Object.entries(input || {}).filter(function (entry) {
@@ -406,6 +410,11 @@
           return api.plugin
             .request(name, payload, { timeoutMs: WRITE_TIMEOUT_MS })
             .then(function (fresh) {
+              if (name === 'accounts.inspect') {
+                inspection = { id: key, result: fresh.inspection }
+                delete fresh.inspection
+              }
+              if (name === 'accounts.apply') applied = key
               accept(fresh)
               return true
             })
@@ -462,8 +471,11 @@
         function expiryBadge(account) {
           if (account.oauth && account.expiresAt) {
             var left = Math.ceil((account.expiresAt - Date.now()) / 60000)
-            return left <= 0 ? badge('access expired', 'bad') : badge('access: ' + left + ' min', left <= 15 ? 'warn' : '')
+            var meter = left <= 0 ? badge('access expired', 'bad') : badge('access: ' + left + ' min', left <= 15 ? 'warn' : '')
+            meter.title = 'Expires ' + new Date(account.expiresAt).toLocaleString()
+            return meter
           }
+          if (account.oauth) return badge('access expiry unavailable', 'warn')
           if (account.expiry === 'expired') return badge('expired ' + -account.daysLeft + 'd ago', 'bad')
           if (account.expiry === 'soon') return badge('expires in ' + account.daysLeft + 'd', 'warn')
           return badge(account.daysLeft + 'd left')
@@ -548,12 +560,33 @@
           render()
         }
 
+        function tokenInspection(account) {
+          if (!inspection || inspection.id !== account.id || inspection.result.tokenUpdatedAt !== account.tokenUpdatedAt) return null
+          var result = inspection.result
+          var state = { valid: 'Accepted by Anthropic', invalid: 'Rejected by Anthropic or unavailable', unknown: 'Could not verify with Anthropic' }[result.state]
+          return h('div', { class: 'form', role: 'status' }, [
+            h('div', { text: state }),
+            h('div', { text: account.expiresAt ? 'Expires ' + new Date(account.expiresAt).toLocaleString() : 'Exact expiry unavailable' }),
+            h('div', { text: 'Checked ' + new Date(result.at).toLocaleString() }),
+            result.email ? h('div', { text: 'Account: ' + result.email }) : null,
+            result.orgId ? h('div', { text: 'Organization: ' + result.orgId }) : null
+          ])
+        }
+
         function formFor(account) {
           var key = account.id
           var busy = !!pending[key]
           var kind = openForm.kind
           if (kind === 'menu') {
             return h('div', { class: 'menu' }, [
+              h('button', {
+                class: 'btn', text: 'Check access token', disabled: busy,
+                onclick: function () { call('accounts.inspect', { id: key }, key) }
+              }),
+              h('button', {
+                class: 'btn', text: 'Apply to sessions', disabled: busy,
+                onclick: function () { call('accounts.apply', { id: key }, key) }
+              }),
               account.oauth ? h('button', {
                 class: 'btn', text: 'Refresh access token', disabled: busy,
                 onclick: function () { call('accounts.refreshToken', { id: key }, key) }
@@ -667,6 +700,12 @@
           ])
           if (errors[key]) row.appendChild(h('div', { class: 'error', text: errors[key] }))
           if (canEdit && openForm && openForm.id === key) row.appendChild(formFor(account))
+          var details = tokenInspection(account)
+          if (details) row.appendChild(details)
+          if (applied === key && account.active) row.appendChild(h('div', {
+            class: 'note', role: 'status',
+            text: 'Claude Code settings updated. Existing sessions can reload the token if they use this configuration. Claude Code may ask you to confirm a session copy.'
+          }))
           return row
         }
 
