@@ -99,6 +99,9 @@ export default function activate(orca) {
   const maintenance = startMaintenance(serial, notify, orca.log)
   stopMaintenance = maintenance.stop
   void maintenance.schedule()
+  void serial(() => store.syncActiveAuthentication()).catch(() => {
+    orca.log('Could not update Claude Code settings for live token rotation.')
+  })
 
   // Panel requests. Each handler returns the fresh snapshot.
   const copyAccessToken = async (token) => {

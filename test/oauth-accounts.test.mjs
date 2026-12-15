@@ -213,6 +213,18 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
   assert.equal(await store.currentAccessToken('A'), 'sk-ant-oat01-A2')
   assert.equal(await store.readActiveToken(), 'sk-ant-oat01-A2')
   assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), calls + 'C2\nC3\nC4\nC4\nA1\n')
+  if (process.platform === 'darwin') {
+    const readSettings = async () => JSON.parse(await readFile(store.claudeSettingsPath(), 'utf8'))
+    const previous = await readSettings()
+    const { apiKeyHelper, ...legacy } = previous
+    await writeFile(store.claudeSettingsPath(), JSON.stringify(legacy))
+    await store.syncActiveAuthentication()
+    assert.equal((await readSettings()).apiKeyHelper, apiKeyHelper)
+    await store.useNone()
+    const settings = await readSettings()
+    assert.ok(!Object.hasOwn(settings, 'apiKeyHelper'))
+    assert.equal(await store.readActiveToken(), null)
+  }
 })
 
 test('independent processes cannot enter the account write lock concurrently', async (t) => {

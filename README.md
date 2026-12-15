@@ -5,10 +5,10 @@ inside [Orca](https://github.com/stablyai/orca) — work, personal, team seats �
 logging in and out. Accounts can use Claude OAuth refresh tokens or long-lived
 tokens from `claude setup-token`.
 
-## Bản fork OAuth 0.14.6
+## Bản fork OAuth 0.14.7
 
 1. Tắt plugin Claude Accounts của baroned1707. Hai bản dùng chung danh sách tài khoản và cùng ghi cấu hình Claude Code.
-2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.6`.
+2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.7`.
 3. Mở panel **Claude Accounts → Add account**, đặt tên và dán refresh token `sk-ant-ort01-…`. Nếu token khớp với bản ghi OAuth của hồ sơ Claude Code mặc định trên máy, plugin tự dùng các scope đã lưu. Với token từ hồ sơ khác, nhập các scope gốc nếu chúng khác mặc định.
 4. Tài khoản đầu tiên được chọn tự động khi danh sách còn trống. Nếu đã có tài khoản, bấm **Use** để chọn. Thêm các tài khoản dự phòng theo thứ tự muốn chuyển.
 
@@ -94,16 +94,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.6
+   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.7
    ```
 
-   The `#v0.14.6` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.14.7` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.14.6 https://github.com/wolf-tp/orca-claude-accounts.git
+git clone --branch v0.14.7 https://github.com/wolf-tp/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -257,11 +257,13 @@ claude-accounts rm 2
 ## How it works
 
 Switching writes the selected token to `env.CLAUDE_CODE_OAUTH_TOKEN` in
-`~/.claude/settings.json`. New sessions read that setting when they start. If a
-running session keeps its original token, resume it in a new Claude Code
-process with the selected account. Claude Code documents that an OAuth access
-token supplied in the launch environment stays fixed for the session.
-[Claude Code environment variables](https://code.claude.com/docs/en/env-vars#variables)
+`~/.claude/settings.json`. On macOS, Claude Accounts adds an `apiKeyHelper` only
+when the user does not already have one. The helper reads the active token from
+that file, so compatible running sessions can pick up rotations. Claude Code
+reruns the helper after its cache expires or receives a 401 or 403 when using the
+helper's credential. Use **Default login** to remove the plugin's helper and
+token. Sessions on isolated profiles or remote hosts need their own configuration.
+[Claude Code credential helper](https://code.claude.com/docs/en/settings-reference#apikeyhelper)
 
 - **Token check** — `GET /v1/models` with the token: needs a working token, runs no
   model, uses no quota.

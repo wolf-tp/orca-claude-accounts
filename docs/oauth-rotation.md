@@ -11,7 +11,7 @@ Cài đặt được lưu trong `accounts.json`. `lib/maintenance-plan.mjs` lấ
 
 **Poll all accounts** đo nền cho các tài khoản dự phòng theo chu kỳ được chọn và tắt mặc định. Trang quản lý và panel dùng chung kết quả, bao gồm thời gian đo và hạn đặt lại của từng cửa sổ. Các giá trị trên giao diện là tỷ lệ còn lại, trong khi ngưỡng cấu hình là tỷ lệ đã dùng.
 
-Khi chạm hạn mức, yêu cầu đang thất bại vẫn cần được gửi lại sau thông báo chuyển tài khoản. Phiên Claude Code mới đọc token được chọn từ `~/.claude/settings.json` khi dùng cấu hình người dùng đó. Nếu phiên đang mở giữ token cũ, hãy tiếp tục hội thoại trong tiến trình Claude Code mới. Claude Code giữ `CLAUDE_CODE_OAUTH_TOKEN` được truyền qua môi trường khởi chạy trong suốt phiên. [Tài liệu biến môi trường Claude Code](https://code.claude.com/docs/en/env-vars#variables)
+Trên macOS, `lib/claude-auth-settings.mjs` thêm `apiKeyHelper` để Claude Code đọc access token hiện tại từ `~/.claude/settings.json`. Plugin giữ nguyên helper do người dùng đặt và chỉ gỡ helper của mình khi chọn **Default login**. Với phiên cùng đọc cấu hình này, Claude Code có thể đọc lại token sau khi cache hết hạn hoặc khi token của helper bị API từ chối với 401 hoặc 403. Các phiên dùng profile riêng hoặc chạy trên host khác đọc cấu hình của riêng chúng. Yêu cầu đã kết thúc với lỗi cần được gửi lại nếu Claude Code chưa tự thử lại. [Tài liệu credential helper của Claude Code](https://code.claude.com/docs/en/settings-reference#apikeyhelper)
 
 Chạy `npm test` để kiểm tra plugin và các ca token mô phỏng. Bài kiểm thử OAuth không gửi yêu cầu ra ngoài. Token thật cần được nhập trực tiếp trong Orca.
 
