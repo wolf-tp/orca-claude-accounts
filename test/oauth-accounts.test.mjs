@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { exchangeOAuth } from '../lib/oauth.mjs'
 import * as store from '../lib/store.mjs'
+import { helperTokenPath, legacyAccountHelper, TOKEN_ENV_KEY } from '../lib/claude-auth-settings.mjs'
 
 test('recovers a staged Mac OAuth pair by its unique service without exchanging again', { skip: process.platform !== 'darwin' }, async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'accounts-stage-test-'))
@@ -223,15 +224,23 @@ fs.writeFileSync(path.join(CLAUDE_CONFIG_DIR, '.credentials.json'), JSON.stringi
   assert.equal(await readFile(process.env.OAUTH_TEST_CALLS, 'utf8'), exchanges)
   if (process.platform === 'darwin') {
     const readSettings = async () => JSON.parse(await readFile(store.claudeSettingsPath(), 'utf8'))
-    const previous = await readSettings()
-    const { apiKeyHelper, ...legacy } = previous
-    await writeFile(store.claudeSettingsPath(), JSON.stringify(legacy))
+    const path = store.claudeSettingsPath()
+    const { apiKeyHelper } = await readSettings()
+    const tokenPath = helperTokenPath(path)
+    await rm(tokenPath)
+    await writeFile(path, JSON.stringify({
+      apiKeyHelper: legacyAccountHelper(path), env: { [TOKEN_ENV_KEY]: 'sk-ant-oat01-A2', CUSTOM: 'keep' }
+    }))
     await store.syncActiveAuthentication()
     assert.equal((await readSettings()).apiKeyHelper, apiKeyHelper)
+    assert.deepEqual((await readSettings()).env, { CUSTOM: 'keep' })
+    assert.equal((await stat(tokenPath)).mode & 0o777, 0o600)
+    assert.equal(await store.readActiveToken(), 'sk-ant-oat01-A2')
     await store.useNone()
     const settings = await readSettings()
     assert.ok(!Object.hasOwn(settings, 'apiKeyHelper'))
     assert.equal(await store.readActiveToken(), null)
+    await assert.rejects(stat(tokenPath), { code: 'ENOENT' })
   }
 })
 

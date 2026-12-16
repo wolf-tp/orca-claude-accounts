@@ -5,10 +5,10 @@ inside [Orca](https://github.com/stablyai/orca) — work, personal, team seats �
 logging in and out. Accounts can use Claude OAuth refresh tokens or long-lived
 tokens from `claude setup-token`.
 
-## Bản fork OAuth 0.14.9
+## Bản fork OAuth 0.14.10
 
 1. Tắt plugin Claude Accounts của baroned1707. Hai bản dùng chung danh sách tài khoản và cùng ghi cấu hình Claude Code.
-2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.9`.
+2. Trong **Orca → Settings → Plugins**, cài từ Git bằng URL `https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.10`.
 3. Mở **Claude Accounts → Add account** và chọn loại token. Chọn **Refresh token** để nhập `sk-ant-ort01-…`. Nếu token khớp với hồ sơ Claude Code mặc định trên máy, plugin tự dùng các scope đã lưu. Với token từ hồ sơ khác, nhập scope gốc nếu chúng khác mặc định. Chọn **Access token only (setup-token)** để lưu token dài hạn `sk-ant-oat01-…` do `claude setup-token` cấp. Khi token dài hạn hết hiệu lực, thay token qua **Update token**.
 4. Nếu thêm bằng refresh token khi danh sách còn trống, plugin tự chọn tài khoản vừa thêm. Trong panel, bấm **Use** để chọn tài khoản đã lưu, kể cả tài khoản dùng setup-token. Thêm các tài khoản dự phòng theo thứ tự muốn chuyển.
 
@@ -96,16 +96,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.9
+   https://github.com/wolf-tp/orca-claude-accounts.git#v0.14.10
    ```
 
-   The `#v0.14.9` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.14.10` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.14.9 https://github.com/wolf-tp/orca-claude-accounts.git
+git clone --branch v0.14.10 https://github.com/wolf-tp/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -258,10 +258,10 @@ claude-accounts rm 2
 
 ## How it works
 
-Switching writes the selected token to `env.CLAUDE_CODE_OAUTH_TOKEN` in
-`~/.claude/settings.json`. On macOS, Claude Accounts adds an `apiKeyHelper` only
-when the user does not already have one. The helper reads the active token from
-that file, so compatible running sessions can pick up rotations. Claude Code
+On macOS, Claude Accounts configures `apiKeyHelper` in `~/.claude/settings.json`
+when the user does not already have a custom helper. The helper reads the active
+token from a separate file with mode `600`, so compatible running sessions can
+pick up rotations without a fixed OAuth variable in Claude Code settings. Claude Code
 reruns the helper after its cache expires or receives a 401 or 403 when using the
 helper's credential. Use **Default login** to remove the plugin's helper and
 token. Sessions on isolated profiles or remote hosts need their own configuration.
@@ -300,7 +300,8 @@ the page's responses.
 
 | Other file | Contents |
 | --- | --- |
-| `~/.claude/settings.json` → `env.CLAUDE_CODE_OAUTH_TOKEN` | the token of the account **in use**, in plain text — that is where Claude Code reads it |
+| `~/.claude/orca-claude-accounts-token.json` | access token of the account **in use** when the macOS helper is configured (mode 600) |
+| `~/.claude/settings.json` | the macOS helper command, or the fixed access token in `env.CLAUDE_CODE_OAUTH_TOKEN` when the plugin helper is unavailable |
 | `accounts.json` in the data folder¹ | labels, dates, last check, usage — no tokens |
 | `server.json` in the data folder¹ | URL of the running Manage page (mode 600) |
 
