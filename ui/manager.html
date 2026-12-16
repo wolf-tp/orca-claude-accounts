@@ -400,7 +400,8 @@
         font-size: 12px;
       }
       input[type='text'],
-      input[type='password'] {
+      input[type='password'],
+      .field select {
         height: 34px;
         width: 100%;
         padding: 0 10px;
@@ -527,7 +528,8 @@
           height: 40px;
         }
         input[type='text'],
-        input[type='password'] {
+        input[type='password'],
+        .field select {
           height: 42px;
           font-size: 16px;
         }
@@ -587,8 +589,15 @@
           <label for="i-label">Label</label>
           <input id="i-label" type="text" maxlength="80" placeholder="Work – me@company.com" autocomplete="off" />
         </div>
+        <div class="field" id="f-token-type" hidden>
+          <label for="i-token-type">Token type</label>
+          <select id="i-token-type">
+            <option value="refresh">Refresh token</option>
+            <option value="access">Access token only (setup-token)</option>
+          </select>
+        </div>
         <div class="field" id="f-token">
-          <label for="i-token">Token</label>
+          <label id="l-token" for="i-token">Token</label>
           <input
             id="i-token"
             type="password"
@@ -596,7 +605,6 @@
             autocomplete="off"
             spellcheck="false"
           />
-          <span class="hint">Paste a Claude OAuth refresh token or a setup token.</span>
         </div>
         <div class="field" id="f-scopes">
           <label for="i-scopes">Original OAuth scopes (optional)</label>
@@ -906,6 +914,19 @@
         remove: { title: 'Remove account', desc: '', ok: 'Remove', fields: [] }
       }
 
+      function showTokenFields() {
+        var refresh = $('i-token-type').value === 'refresh'
+        $('l-token').textContent = dialogMode === 'add' ? (refresh ? 'Refresh token' : 'Access token') : 'Token'
+        $('i-token').placeholder = dialogMode === 'add' ? (refresh ? 'sk-ant-ort01-…' : 'sk-ant-oat01-…') : 'Paste a replacement token'
+        $('f-scopes').hidden = $('f-token').hidden || (dialogMode === 'add' && !refresh)
+      }
+
+      $('i-token-type').addEventListener('change', function () {
+        $('i-token').value = ''
+        $('d-error').textContent = ''
+        showTokenFields()
+      })
+
       function openDialog(mode, account) {
         var spec = MODES[mode]
         dialogMode = mode
@@ -922,7 +943,9 @@
                 : spec.desc
         $('f-label').hidden = spec.fields.indexOf('label') < 0
         $('f-token').hidden = spec.fields.indexOf('token') < 0
-        $('f-scopes').hidden = $('f-token').hidden
+        $('f-token-type').hidden = mode !== 'add'
+        $('i-token-type').value = 'refresh'
+        showTokenFields()
         $('f-activate').hidden = spec.fields.indexOf('activate') < 0
         $('i-label').value = mode === 'rename' ? account.label : ''
         $('i-token').value = ''
@@ -947,7 +970,8 @@
         var id = dialogAccount && dialogAccount.id
         var body =
           dialogMode === 'add'
-            ? { label: $('i-label').value, token: $('i-token').value, scopes: $('i-scopes').value, activate: $('i-activate').checked }
+            ? { label: $('i-label').value, token: $('i-token').value, tokenType: $('i-token-type').value,
+                scopes: $('i-scopes').value, activate: $('i-activate').checked }
             : dialogMode === 'rename'
               ? { id: id, label: $('i-label').value }
               : { id: id, token: $('i-token').value, scopes: $('i-scopes').value }

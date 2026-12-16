@@ -363,6 +363,7 @@
         var drafts = {} // input id -> text typed so far
         var openForm = null // { id, kind } with kind menu | rename | token | remove
         var addOpen = false
+        var addTokenType = 'refresh'
         var rotationDraft = null
         var dirty = false // a newer snapshot arrived while a text field had focus
         var pointerIsDown = false // a mouse button, pen or finger is pressed right now
@@ -716,29 +717,45 @@
               h('button', { class: 'btn', text: 'Add account', onclick: function () { addOpen = true; render() } })
             ])
           }
+          var oauth = addTokenType === 'refresh'
+          var tokenType = h('select', {
+            id: 'add-token-type', 'aria-label': 'Token type', disabled: busy,
+            onchange: function () {
+              addTokenType = tokenType.value
+              delete drafts['add-token']
+              delete errors.add
+              render()
+            }
+          }, [
+            h('option', { value: 'refresh', text: 'Refresh token' }),
+            h('option', { value: 'access', text: 'Access token only (setup-token)' })
+          ])
+          tokenType.value = addTokenType
           return h('div', { class: 'add' }, [
             h('div', { class: 'form', style: 'border-top:0;margin-top:0;padding-top:0' }, [
               input('add-label', { placeholder: 'Label, e.g. Work', 'aria-label': 'Label', maxlength: '80' }),
-              input('add-token', { type: 'password', placeholder: 'Refresh token, sk-ant-ort01-…', 'aria-label': 'Refresh token or setup token' }),
-              input('add-scopes', { placeholder: 'Original OAuth scopes (optional)', 'aria-label': 'OAuth scopes' }),
+              h('label', { for: 'add-token-type', class: 'hint', text: 'Token type' }),
+              tokenType,
+              input('add-token', { type: 'password', placeholder: oauth ? 'sk-ant-ort01-…' : 'sk-ant-oat01-…',
+                'aria-label': oauth ? 'Refresh token' : 'Access token' }),
+              oauth ? input('add-scopes', { placeholder: 'Original OAuth scopes (optional)', 'aria-label': 'OAuth scopes' }) : null,
               errors.add ? h('div', { class: 'error', text: errors.add }) : null,
               h('div', { class: 'actions' }, [
                 h('button', {
                   class: 'btn primary', text: busy ? 'Checking…' : 'Add', disabled: busy,
                   onclick: function () {
                     var token = (drafts['add-token'] || '').trim()
-                    var oauth = token.indexOf('sk-ant-oat') !== 0
                     var label = drafts['add-label']
                     var request = oauth ? { label: label, refreshToken: token, scopes: drafts['add-scopes'] } : { label: label, token: token }
                     delete drafts['add-token']
                     call(oauth ? 'accounts.importRefresh' : 'accounts.add', request, 'add').then(function (ok) {
-                      if (ok) { delete drafts['add-label']; delete drafts['add-scopes']; addOpen = false; render() }
+                      if (ok) { delete drafts['add-label']; delete drafts['add-scopes']; addTokenType = 'refresh'; addOpen = false; render() }
                     })
                   }
                 }),
                 h('button', {
-                  class: 'btn', text: 'Cancel',
-                  onclick: function () { delete drafts['add-label']; delete drafts['add-token']; delete drafts['add-scopes']; delete errors.add; addOpen = false; render() }
+                  class: 'btn', text: 'Cancel', disabled: busy,
+                  onclick: function () { delete drafts['add-label']; delete drafts['add-token']; delete drafts['add-scopes']; delete errors.add; addTokenType = 'refresh'; addOpen = false; render() }
                 })
               ])
             ])

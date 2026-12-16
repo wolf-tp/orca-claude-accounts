@@ -32,8 +32,9 @@ test('the panel only calls handlers the worker registers', async () => {
   for (const name of called) assert.ok(registered.has(name), `panel calls ${name}, which the worker does not handle`)
 })
 
-test('OAuth add and replace submit valid JSON when optional scopes are untouched', () => {
+test('add routes by selected token type and OAuth requests omit untouched scopes', async () => {
   const buttons = new Map()
+  const fields = new Map()
   const requests = []
   const window = { orca: { plugin: { request(name, input) {
     requests.push({ name, fields: Object.entries(input) })
@@ -41,9 +42,11 @@ test('OAuth add and replace submit valid JSON when optional scopes are untouched
   } } } }
   const document = { createElement() {
     return {
-      appendChild() {}, setAttribute() {},
+      appendChild() {},
+      setAttribute(key, value) { if (key === 'id') fields.set(value, this) },
       addEventListener(event, callback) {
         if (event === 'click') buttons.set(this.textContent, callback)
+        else this[event] = callback
       }
     }
   } }
@@ -53,16 +56,29 @@ test('OAuth add and replace submit valid JSON when optional scopes are untouched
         drafts['add-label'] = 'Work'
         drafts['add-token'] = 'sk-ant-ort01-fixture'
         addView()
+        window.showAdd = function () { addOpen = true; drafts['add-label'] = 'Work'; addView() }
         openForm = { id: 'work', kind: 'token' }
         drafts['token-work'] = 'sk-ant-ort01-replacement'
         formFor({ id: 'work', oauth: true })
         return
         if (ready) {`)
   vm.runInNewContext(source, { window, document })
+  assert.ok(fields.has('add-scopes'))
+  buttons.get('Add')()
+  await new Promise((resolve) => setImmediate(resolve))
+  fields.get('add-token-type').value = 'access'
+  fields.get('add-token-type').change()
+  fields.delete('add-scopes')
+  window.showAdd()
+  assert.ok(!fields.has('add-scopes'), 'access-only mode must hide OAuth scopes')
+  const access = fields.get('add-token')
+  access.value = 'sk-ant-oat01-fixture'
+  access.input()
   buttons.get('Add')()
   buttons.get('Save token')()
   assert.deepEqual(requests, [
     { name: 'accounts.importRefresh', fields: [['label', 'Work'], ['refreshToken', 'sk-ant-ort01-fixture']] },
+    { name: 'accounts.add', fields: [['label', 'Work'], ['token', 'sk-ant-oat01-fixture']] },
     { name: 'accounts.importRefresh', fields: [['id', 'work'], ['refreshToken', 'sk-ant-ort01-replacement']] }
   ])
 })
