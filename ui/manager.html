@@ -193,26 +193,26 @@
         color: var(--foreground);
         font-variant-numeric: tabular-nums;
       }
-      .ubar-pct.high {
+      .ubar-pct.red {
         color: var(--destructive);
       }
       .ubar-track {
         height: 5px;
         margin: 3px 0 2px;
         border-radius: 999px;
-        background: #fff;
-        box-shadow: inset 0 0 0 1px #cbd5e1;
+        background: #cbd0d8;
+        box-shadow: inset 0 0 0 1px #aeb6c2;
         overflow: hidden;
       }
       .ubar-fill {
         height: 100%;
         border-radius: 999px;
       }
-      .ubar-fill.low { background: #16803c; }
-      .ubar-fill.medium { background: #e6a900; }
-      .ubar-fill.high {
-        background: #dc2626;
-      }
+      .ubar-fill.green { background: #16803c; }
+      .ubar-fill.lime { background: #83a829; }
+      .ubar-fill.yellow { background: #d6a619; }
+      .ubar-fill.orange { background: #ea751d; }
+      .ubar-fill.red { background: #dc2626; }
       .ubar-reset {
         font-size: 10.5px;
         color: var(--muted-foreground);
@@ -721,7 +721,10 @@
       }
 
       function quotaBand(used) {
-        return used > 80 ? 'high' : used > 30 ? 'medium' : 'low'
+        if (used >= 90) return 'red'
+        if (used >= 70) return 'orange'
+        if (used >= 50) return 'yellow'
+        return used > 30 ? 'lime' : 'green'
       }
 
       function usageBar(name, win) {

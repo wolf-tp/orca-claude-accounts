@@ -12,7 +12,10 @@ test('quota bars use the same usage bands in the panel and manager', async () =>
     const source = view.match(/function quotaBand\(used\) \{[\s\S]*?^\s*\}/m)
     assert.ok(source)
     const band = vm.runInNewContext('(' + source[0] + ')')
-    for (const [percentage, expected] of [[0, 'low'], [30, 'low'], [31, 'medium'], [80, 'medium'], [80.1, 'high'], [100, 'high']]) {
+    for (const [percentage, expected] of [
+      [0, 'green'], [30, 'green'], [30.1, 'lime'], [49.9, 'lime'], [50, 'yellow'], [69.9, 'yellow'],
+      [70, 'orange'], [89.9, 'orange'], [90, 'red'], [100, 'red']
+    ]) {
       assert.equal(band(percentage), expected)
     }
   }
