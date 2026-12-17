@@ -1,6 +1,6 @@
 {
   "name": "orca-claude-accounts",
-  "version": "0.14.11",
+  "version": "0.14.12",
   "private": true,
   "description": "Orca plugin + CLI to switch Claude Code between accounts and renew OAuth tokens",
   "type": "module",

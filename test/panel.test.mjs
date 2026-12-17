@@ -6,18 +6,20 @@ import vm from 'node:vm'
 const html = await readFile(new URL('../panel.html', import.meta.url), 'utf8')
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])
 
-test('weekly reset remains a countdown beyond 48 hours in both views', async () => {
+test('weekly reset stays compact in the sidebar and counts down beyond 48 hours in both views', async () => {
   const manager = await readFile(new URL('../ui/manager.html', import.meta.url), 'utf8')
   const now = Date.parse('2026-12-17T00:00:00Z')
   for (const view of [html, manager]) {
     const source = view.match(/function resetText\(iso\) \{[\s\S]*?^\s*\}/m)
     assert.ok(source, 'expected reset formatter')
     const resetText = vm.runInNewContext('(' + source[0] + ')', { Date: { parse: Date.parse, now: () => now } })
-    assert.equal(resetText('2026-12-19T03:07:00Z'), 'Resets in 2d 3h 7m')
-    assert.equal(resetText('2026-12-17T00:00:01Z'), 'Resets in 1m')
-    assert.equal(resetText('2026-12-16T23:59:59Z'), 'Reset time passed')
-    assert.equal(resetText('invalid'), 'Reset time unavailable')
+    const sidebar = view === html
+    assert.equal(resetText('2026-12-19T03:07:00Z'), sidebar ? '2d 3h 7m' : 'Resets in 2d 3h 7m')
+    assert.equal(resetText('2026-12-17T00:00:01Z'), sidebar ? '1m' : 'Resets in 1m')
+    assert.equal(resetText('2026-12-16T23:59:59Z'), sidebar ? '0m' : 'Reset time passed')
+    assert.equal(resetText('invalid'), sidebar ? '—' : 'Reset time unavailable')
   }
+  assert.match(scripts[0], /var meta = \[expiryBadge\(account\), weeklyResetBadge\(account\.usage\)\]/)
 })
 
 test('the panel has exactly one inline script and it parses', () => {

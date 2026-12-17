@@ -192,6 +192,10 @@
         background: var(--primary);
         color: var(--primary-fg);
       }
+      .time-badge {
+        gap: 4px;
+        font-variant-numeric: tabular-nums;
+      }
       .badge.warn,
       .badge.bad {
         color: var(--danger);
@@ -469,27 +473,39 @@
           return h('span', { class: 'badge' + (cls ? ' ' + cls : ''), text: text })
         }
 
+        function timeBadge(icon, value, title, cls, resetAt) {
+          return h('span', { class: 'badge time-badge' + (cls ? ' ' + cls : ''), title: title }, [
+            h('span', { text: icon, 'aria-hidden': 'true' }),
+            h('span', { text: value, 'data-reset-at': resetAt })
+          ])
+        }
+
         function expiryBadge(account) {
           if (account.oauth && account.expiresAt) {
-            var left = Math.ceil((account.expiresAt - Date.now()) / 60000)
-            var meter = left <= 0 ? badge('access expired', 'bad') : badge('access: ' + left + ' min', left <= 15 ? 'warn' : '')
-            meter.title = 'Expires ' + new Date(account.expiresAt).toLocaleString()
-            return meter
+            var left = Math.max(0, Math.ceil((account.expiresAt - Date.now()) / 60000))
+            return timeBadge('◷', left + 'm', 'Access token expires ' + new Date(account.expiresAt).toLocaleString(),
+              left === 0 ? 'bad' : left <= 15 ? 'warn' : '')
           }
-          if (account.oauth) return badge('access expiry unavailable', 'warn')
-          if (account.expiry === 'expired') return badge('expired ' + -account.daysLeft + 'd ago', 'bad')
-          if (account.expiry === 'soon') return badge('expires in ' + account.daysLeft + 'd', 'warn')
-          return badge(account.daysLeft + 'd left')
+          if (account.oauth) return timeBadge('◷', '—', 'Access token expiry unavailable', 'warn')
+          var days = Math.max(0, account.daysLeft)
+          var title = account.expiry === 'expired' ? 'Access token expired' : 'Access token expires in ' + days + ' days (estimated)'
+          return timeBadge('◷', days + 'd', title, account.expiry === 'expired' ? 'bad' : account.expiry === 'soon' ? 'warn' : '')
         }
 
         function resetText(iso) {
           var remaining = Date.parse(iso) - Date.now()
-          if (!Number.isFinite(remaining)) return 'Reset time unavailable'
-          if (remaining <= 0) return 'Reset time passed'
+          if (!Number.isFinite(remaining)) return '—'
+          if (remaining <= 0) return '0m'
           var total = Math.ceil(remaining / 60000)
           var days = Math.floor(total / 1440)
           var hours = Math.floor(total / 60) % 24
-          return 'Resets in ' + (days ? days + 'd ' : '') + (days || hours ? hours + 'h ' : '') + total % 60 + 'm'
+          return (days ? days + 'd ' : '') + (days || hours ? hours + 'h ' : '') + total % 60 + 'm'
+        }
+
+        function weeklyResetBadge(usage) {
+          var resetAt = usage && usage.sevenDay && usage.sevenDay.resetsAt
+          var title = resetAt ? 'Weekly quota resets ' + new Date(resetAt).toLocaleString() : 'Weekly quota reset unavailable'
+          return timeBadge('↻', resetText(resetAt), title, '', resetAt)
         }
 
         function mini(name, win) {
@@ -502,12 +518,7 @@
               h('span', { text: name, title: win && win.resetsAt ? 'Resets ' + new Date(win.resetsAt).toLocaleString() : null }),
               h('span', { class: 'mini-pct' + level, text: win ? remaining + '% left' : '—' })
             ]),
-            h('div', { class: 'mini-track' }, [fill]),
-            name === '7d' ? h('div', {
-              class: 'hint', 'data-reset-at': win && win.resetsAt || null,
-              title: win && win.resetsAt ? new Date(win.resetsAt).toLocaleString() : null,
-              text: resetText(win && win.resetsAt)
-            }) : null
+            h('div', { class: 'mini-track' }, [fill])
           ])
         }
 
@@ -675,8 +686,7 @@
         function rowView(account) {
           var key = account.id
           var busy = !!pending[key]
-          var meta = []
-          meta.push(expiryBadge(account))
+          var meta = [expiryBadge(account), weeklyResetBadge(account.usage)]
           if (account.refreshState === 'rejected') meta.push(badge('replace refresh token', 'bad'))
           if (account.refreshState === 'retrying') meta.push(badge('refresh retry pending', 'warn'))
           if (account.checkState === 'invalid') meta.push(badge('token rejected', 'bad'))
