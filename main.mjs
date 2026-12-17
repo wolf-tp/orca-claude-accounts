@@ -1,7 +1,7 @@
 // Orca plugin worker. Commands switch accounts from the palette or a keybinding;
 // the sidebar panel (panel.html) asks this worker for everything it shows and
 // does, so it works on desktop, Orca mobile and the browser client alike. The
-// worker also pushes changes to open panels and keeps the status bar item current.
+// worker also pushes changes to open panels.
 // "Manage Accounts…" still opens the full manager page (removed in a later release).
 import { dirname } from 'node:path'
 import { createAccountsApi } from './lib/accounts-api.mjs'
@@ -10,7 +10,6 @@ import { openUrl } from './lib/open-in-orca.mjs'
 import { createChangePublisher } from './lib/publisher.mjs'
 import { ensureManagerServer } from './lib/server-process.mjs'
 import { readSnapshot } from './lib/snapshot.mjs'
-import { statusBarFor } from './lib/status-bar.mjs'
 import { watchFiles } from './lib/store-watch.mjs'
 import * as store from './lib/store.mjs'
 import { createTokenChangeGate } from './lib/token-change-gate.mjs'
@@ -71,23 +70,14 @@ export default function activate(orca) {
       orca.log(`notification failed: ${error?.message ?? error}`)
     })
 
-  // Older Orca (or a client without a status bar) lacks the method: skip it.
-  const updateStatusBar = (snapshot) => {
-    if (!orca.host.has('statusBar.update')) return Promise.resolve()
-    return orca.host.call('statusBar.update', statusBarFor(snapshot)).catch((error) => {
-      orca.log(`status bar update failed: ${error?.message ?? error}`)
-    })
-  }
-
   const publisher = createChangePublisher({
     read: () => readSnapshot(store),
-    publish: async (snapshot) => {
+    publish: (snapshot) => {
       try {
         orca.panels.post('accounts.changed', snapshot)
       } catch (error) {
         orca.log(`panel push failed: ${error?.message ?? error}`)
       }
-      await updateStatusBar(snapshot)
     },
     log: orca.log
   })

@@ -17,31 +17,28 @@ after(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-test('the panel can list accounts and the worker updates the status bar', async () => {
+test('the panel can list accounts without adding an Orca status bar item', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const manifest = JSON.parse(await readFile(new URL('../orca-plugin.json', import.meta.url), 'utf8'))
+  assert.equal(manifest.contributes.statusBarItems?.length ?? 0, 0)
   const host = mockHost({ results: { 'statusBar.update': { ok: true } } })
   const worker = await mountWorker(main, { host })
 
   const snapshot = (await worker.request('accounts.list', {})) as { accounts: unknown[]; drift: boolean }
   assert.deepEqual(snapshot.accounts, [])
 
-  // The first refresh published the empty store to the status bar.
-  await new Promise((resolve) => setTimeout(resolve, 100))
-  const updates = host.callsOf('statusBar.update')
-  assert.equal(updates.length, 1)
-  assert.equal((updates[0] as { text: string }).text, 'Claude: default login')
-
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })
 
 test('an unknown account id is reported to the panel, not swallowed', async () => {
-  const worker = await mountWorker(main, { host: mockHost({ results: { 'statusBar.update': { ok: true } } }) })
+  const worker = await mountWorker(main, { host: mockHost() })
   await assert.rejects(worker.request('accounts.use', { id: 'acct-missing' }), /unknown account/)
   await worker.deactivate()
 })
 
 test('while a worker runs, the store and settings.json paths are inside the temp folder', async () => {
-  const worker = await mountWorker(main, { host: mockHost({ results: { 'statusBar.update': { ok: true } } }) })
+  const worker = await mountWorker(main, { host: mockHost() })
   assert.ok(store.claudeSettingsPath().startsWith(root + sep), store.claudeSettingsPath())
   assert.ok(store.configDir().startsWith(root + sep), store.configDir())
   await worker.deactivate()
