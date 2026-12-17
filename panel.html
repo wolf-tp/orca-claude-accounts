@@ -210,6 +210,9 @@
         gap: 8px;
         margin-top: 6px;
       }
+      .usage > :only-child {
+        grid-column: 1 / -1;
+      }
       .mini-head {
         display: flex;
         justify-content: space-between;
@@ -221,26 +224,24 @@
         color: var(--fg);
         font-variant-numeric: tabular-nums;
       }
-      .mini-pct.high,
-      .mini-pct.full {
+      .mini-pct.high {
         color: var(--danger);
       }
       .mini-track {
         height: 4px;
         margin-top: 2px;
         border-radius: 999px;
-        background: var(--muted);
+        background: #fff;
+        box-shadow: inset 0 0 0 1px #cbd5e1;
         overflow: hidden;
       }
       .mini-fill {
         height: 100%;
-        background: var(--primary);
       }
+      .mini-fill.low { background: #16803c; }
+      .mini-fill.medium { background: #e6a900; }
       .mini-fill.high {
-        background: color-mix(in srgb, var(--danger) 60%, var(--primary));
-      }
-      .mini-fill.full {
-        background: var(--danger);
+        background: #dc2626;
       }
       .form {
         display: grid;
@@ -508,22 +509,29 @@
           return timeBadge('↻', resetText(resetAt), title, '', resetAt)
         }
 
+        function quotaBand(used) {
+          return used > 80 ? 'high' : used > 30 ? 'medium' : 'low'
+        }
+
         function mini(name, win) {
-          var level = !win ? '' : win.percent >= 100 || win.status === 'rejected' ? ' full' : win.percent >= 80 ? ' high' : ''
+          var used = win ? Math.min(100, Math.max(0, win.percent)) : 0
+          var level = ' ' + quotaBand(used)
           var fill = h('div', { class: 'mini-fill' + level })
-          var remaining = win ? Math.round(Math.min(100, Math.max(0, 100 - win.percent)) * 10) / 10 : 0
-          fill.style.width = remaining + '%'
+          fill.style.width = used + '%'
           return h('div', {}, [
             h('div', { class: 'mini-head' }, [
               h('span', { text: name, title: win && win.resetsAt ? 'Resets ' + new Date(win.resetsAt).toLocaleString() : null }),
-              h('span', { class: 'mini-pct' + level, text: win ? remaining + '% left' : '—' })
+              h('span', { class: 'mini-pct' + level, text: win ? used + '% used' : '—' })
             ]),
             h('div', { class: 'mini-track' }, [fill])
           ])
         }
 
         function usageView(usage) {
-          var box = h('div', { class: 'usage' }, [mini('5h', usage && usage.fiveHour), mini('7d', usage && usage.sevenDay)])
+          var box = h('div', { class: 'usage' }, [
+            usage && usage.fiveHour ? mini('5h', usage.fiveHour) : null,
+            mini('7d', usage && usage.sevenDay)
+          ])
           box.title = usage ? 'Usage read ' + new Date(usage.at).toLocaleString() : 'No usage reading'
           return box
         }

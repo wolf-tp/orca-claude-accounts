@@ -6,6 +6,32 @@ import vm from 'node:vm'
 const html = await readFile(new URL('../panel.html', import.meta.url), 'utf8')
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])
 
+test('quota bars use the same usage bands in the panel and manager', async () => {
+  const manager = await readFile(new URL('../ui/manager.html', import.meta.url), 'utf8')
+  for (const view of [html, manager]) {
+    const source = view.match(/function quotaBand\(used\) \{[\s\S]*?^\s*\}/m)
+    assert.ok(source)
+    const band = vm.runInNewContext('(' + source[0] + ')')
+    for (const [percentage, expected] of [[0, 'low'], [30, 'low'], [31, 'medium'], [80, 'medium'], [80.1, 'high'], [100, 'high']]) {
+      assert.equal(band(percentage), expected)
+    }
+  }
+})
+
+test('the sidebar omits missing 5-hour quota but keeps a 0% reading', () => {
+  const source = scripts[0].slice(scripts[0].indexOf('function quotaBand'), scripts[0].indexOf('function rotationView'))
+  const h = (tag, props, children) => ({ tag, props, children: children?.filter(Boolean), style: {} })
+  const usageView = vm.runInNewContext(source + '\nusageView', { h })
+  const week = { percent: 72 }
+  const weekOnly = usageView({ sevenDay: week }).children
+  assert.equal(weekOnly.length, 1)
+  assert.equal(weekOnly[0].children[0].children[1].props.text, '72% used')
+  assert.equal(weekOnly[0].children[1].children[0].style.width, '72%')
+  const withFiveHour = usageView({ fiveHour: { percent: 0 }, sevenDay: week }).children
+  assert.equal(withFiveHour.length, 2)
+  assert.equal(withFiveHour[0].children[0].children[1].props.text, '0% used')
+})
+
 test('weekly reset stays compact in the sidebar and counts down beyond 48 hours in both views', async () => {
   const manager = await readFile(new URL('../ui/manager.html', import.meta.url), 'utf8')
   const now = Date.parse('2026-12-17T00:00:00Z')
