@@ -798,6 +798,14 @@
           ])
         }
 
+        function sortByWeeklyUsage(accounts) {
+          function used(account) {
+            var percent = account.usage?.sevenDay?.percent
+            return Number.isFinite(percent) ? percent : Infinity
+          }
+          return accounts.slice().sort(function (a, b) { return used(a) - used(b) })
+        }
+
         function render() {
           var app = document.getElementById('app')
           dirty = false
@@ -859,7 +867,7 @@
               h('div', { class: 'empty', text: canEdit ? 'No accounts yet.' : 'No accounts yet. Add one on your computer.' })
             )
           } else {
-            app.appendChild(h('div', { class: 'list' }, snapshot.accounts.map(rowView)))
+            app.appendChild(h('div', { class: 'list' }, sortByWeeklyUsage(snapshot.accounts).map(rowView)))
           }
           if (canEdit) app.appendChild(addView())
           else if (!none) app.appendChild(h('div', { class: 'note stamp', text: 'Adding or editing tokens is done on your computer.' }))

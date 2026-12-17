@@ -783,6 +783,14 @@
         })
       }
 
+      function sortByWeeklyUsage(accounts) {
+        function used(account) {
+          var percent = account.usage?.sevenDay?.percent
+          return Number.isFinite(percent) ? percent : Infinity
+        }
+        return accounts.slice().sort(function (a, b) { return used(a) - used(b) })
+      }
+
       function render() {
         if (!state) return
         applyTheme(state.appearance && state.appearance.theme)
@@ -809,7 +817,7 @@
           list.appendChild(empty)
           return
         }
-        state.accounts.forEach(function (account) {
+        sortByWeeklyUsage(state.accounts).forEach(function (account) {
           var row = el('div', 'row' + (account.active ? ' active' : ''))
           row.appendChild(el('div', 'slot', String(account.slot)))
 

@@ -6,6 +6,20 @@ import vm from 'node:vm'
 const html = await readFile(new URL('../panel.html', import.meta.url), 'utf8')
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1])
 
+test('both views order accounts by weekly percent used with missing values last', async () => {
+  const manager = await readFile(new URL('../ui/manager.html', import.meta.url), 'utf8')
+  const account = (id, percent) => ({ id, usage: { sevenDay: { percent } } })
+  const accounts = Object.freeze([account('high', 100), { id: 'unknown' }, account('tied', 50),
+    account('zero', 0), account('also-tied', 50), account('invalid', null)])
+  for (const view of [html, manager]) {
+    const source = view.match(/function sortByWeeklyUsage\(accounts\) \{[\s\S]*?^\s*\n\s*function /m)
+    assert.ok(source, 'expected weekly sort function')
+    const sort = vm.runInNewContext('(' + source[0].replace(/\s*function $/, '') + ')')
+    assert.deepEqual(Array.from(sort(accounts), (entry) => entry.id),
+      ['zero', 'tied', 'also-tied', 'high', 'unknown', 'invalid'])
+  }
+})
+
 test('quota bars use the same usage bands in the panel and manager', async () => {
   const manager = await readFile(new URL('../ui/manager.html', import.meta.url), 'utf8')
   for (const view of [html, manager]) {
