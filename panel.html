@@ -482,6 +482,16 @@
           return badge(account.daysLeft + 'd left')
         }
 
+        function resetText(iso) {
+          var remaining = Date.parse(iso) - Date.now()
+          if (!Number.isFinite(remaining)) return 'Reset time unavailable'
+          if (remaining <= 0) return 'Reset time passed'
+          var total = Math.ceil(remaining / 60000)
+          var days = Math.floor(total / 1440)
+          var hours = Math.floor(total / 60) % 24
+          return 'Resets in ' + (days ? days + 'd ' : '') + (days || hours ? hours + 'h ' : '') + total % 60 + 'm'
+        }
+
         function mini(name, win) {
           var level = !win ? '' : win.percent >= 100 || win.status === 'rejected' ? ' full' : win.percent >= 80 ? ' high' : ''
           var fill = h('div', { class: 'mini-fill' + level })
@@ -492,7 +502,12 @@
               h('span', { text: name, title: win && win.resetsAt ? 'Resets ' + new Date(win.resetsAt).toLocaleString() : null }),
               h('span', { class: 'mini-pct' + level, text: win ? remaining + '% left' : '—' })
             ]),
-            h('div', { class: 'mini-track' }, [fill])
+            h('div', { class: 'mini-track' }, [fill]),
+            name === '7d' ? h('div', {
+              class: 'hint', 'data-reset-at': win && win.resetsAt || null,
+              title: win && win.resetsAt ? new Date(win.resetsAt).toLocaleString() : null,
+              text: resetText(win && win.resetsAt)
+            }) : null
           ])
         }
 
@@ -873,6 +888,12 @@
           document.addEventListener('visibilitychange', function () {
             if (!document.hidden) load()
           })
+          setInterval(function () {
+            if (document.hidden) return
+            document.querySelectorAll('[data-reset-at]').forEach(function (node) {
+              node.textContent = resetText(node.getAttribute('data-reset-at'))
+            })
+          }, 15000)
           load()
         }
       })()

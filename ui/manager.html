@@ -715,15 +715,13 @@
       }
 
       function resetText(iso) {
-        if (!iso) return ''
-        var ms = Date.parse(iso) - Date.now()
-        if (ms <= 0) return 'resets now'
-        // Round to whole minutes first so 47h 59.6m reads 48h 0m, never 47h 60m.
-        var total = Math.round(ms / 60000)
-        var h = Math.floor(total / 60)
-        var m = total % 60
-        if (h >= 48) return 'resets ' + new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
-        return 'resets in ' + (h ? h + 'h ' : '') + m + 'm'
+        var remaining = Date.parse(iso) - Date.now()
+        if (!Number.isFinite(remaining)) return 'Reset time unavailable'
+        if (remaining <= 0) return 'Reset time passed'
+        var total = Math.ceil(remaining / 60000)
+        var days = Math.floor(total / 1440)
+        var hours = Math.floor(total / 60) % 24
+        return 'Resets in ' + (days ? days + 'd ' : '') + (days || hours ? hours + 'h ' : '') + total % 60 + 'm'
       }
 
       function usageBar(name, win) {
@@ -739,7 +737,15 @@
         fill.style.width = pct + '%'
         track.appendChild(fill)
         wrap.appendChild(track)
-        wrap.appendChild(el('div', 'ubar-reset', win ? resetText(win.resetsAt) : ''))
+        var resetAt = win && win.resetsAt
+        if (resetAt || name === '7-day') {
+          var reset = el('div', 'ubar-reset', resetText(resetAt))
+          if (resetAt) {
+            reset.dataset.resetAt = resetAt
+            reset.title = new Date(resetAt).toLocaleString()
+          }
+          wrap.appendChild(reset)
+        }
         return wrap
       }
 
@@ -889,6 +895,12 @@
       setInterval(function () {
         if (!document.hidden && $('offline').classList.contains('show')) refresh()
       }, 5000)
+      setInterval(function () {
+        if (document.hidden) return
+        document.querySelectorAll('[data-reset-at]').forEach(function (node) {
+          node.textContent = resetText(node.dataset.resetAt)
+        })
+      }, 15000)
 
       function act(action, body) {
         if (busy) return Promise.resolve()
