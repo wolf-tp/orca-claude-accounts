@@ -238,11 +238,16 @@
       .mini-fill {
         height: 100%;
       }
-      .mini-fill.green { background: #16803c; }
-      .mini-fill.lime { background: #83a829; }
-      .mini-fill.yellow { background: #d6a619; }
-      .mini-fill.orange { background: #ea751d; }
-      .mini-fill.red { background: #dc2626; }
+      .mini-fill.band-0 { background: #16803c; }
+      .mini-fill.band-1 { background: #27953c; }
+      .mini-fill.band-2 { background: #58a532; }
+      .mini-fill.band-3 { background: #82a62a; }
+      .mini-fill.band-4 { background: #a7a31d; }
+      .mini-fill.band-5 { background: #c99b16; }
+      .mini-fill.band-6 { background: #dc8d17; }
+      .mini-fill.band-7 { background: #e4771d; }
+      .mini-fill.band-8 { background: #e55522; }
+      .mini-fill.band-9 { background: #dc2626; }
       .form {
         display: grid;
         gap: 6px;
@@ -510,21 +515,18 @@
         }
 
         function quotaBand(used) {
-          if (used >= 90) return 'red'
-          if (used >= 70) return 'orange'
-          if (used >= 50) return 'yellow'
-          return used > 30 ? 'lime' : 'green'
+          return Math.min(9, Math.floor(used / 10))
         }
 
         function mini(name, win) {
           var used = win ? Math.min(100, Math.max(0, win.percent)) : 0
-          var level = ' ' + quotaBand(used)
-          var fill = h('div', { class: 'mini-fill' + level })
+          var band = quotaBand(used)
+          var fill = h('div', { class: 'mini-fill band-' + band })
           fill.style.width = used + '%'
           return h('div', {}, [
             h('div', { class: 'mini-head' }, [
               h('span', { text: name, title: win && win.resetsAt ? 'Resets ' + new Date(win.resetsAt).toLocaleString() : null }),
-              h('span', { class: 'mini-pct' + level, text: win ? used + '% used' : '—' })
+              h('span', { class: 'mini-pct' + (band === 9 ? ' red' : ''), text: win ? used + '% used' : '—' })
             ]),
             h('div', { class: 'mini-track' }, [fill])
           ])

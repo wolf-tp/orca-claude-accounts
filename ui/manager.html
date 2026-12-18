@@ -208,11 +208,16 @@
         height: 100%;
         border-radius: 999px;
       }
-      .ubar-fill.green { background: #16803c; }
-      .ubar-fill.lime { background: #83a829; }
-      .ubar-fill.yellow { background: #d6a619; }
-      .ubar-fill.orange { background: #ea751d; }
-      .ubar-fill.red { background: #dc2626; }
+      .ubar-fill.band-0 { background: #16803c; }
+      .ubar-fill.band-1 { background: #27953c; }
+      .ubar-fill.band-2 { background: #58a532; }
+      .ubar-fill.band-3 { background: #82a62a; }
+      .ubar-fill.band-4 { background: #a7a31d; }
+      .ubar-fill.band-5 { background: #c99b16; }
+      .ubar-fill.band-6 { background: #dc8d17; }
+      .ubar-fill.band-7 { background: #e4771d; }
+      .ubar-fill.band-8 { background: #e55522; }
+      .ubar-fill.band-9 { background: #dc2626; }
       .ubar-reset {
         font-size: 10.5px;
         color: var(--muted-foreground);
@@ -721,10 +726,7 @@
       }
 
       function quotaBand(used) {
-        if (used >= 90) return 'red'
-        if (used >= 70) return 'orange'
-        if (used >= 50) return 'yellow'
-        return used > 30 ? 'lime' : 'green'
+        return Math.min(9, Math.floor(used / 10))
       }
 
       function usageBar(name, win) {
@@ -732,11 +734,11 @@
         var head = el('div', 'ubar-head')
         head.appendChild(el('span', 'ubar-name', name))
         var used = win ? Math.min(100, Math.max(0, win.percent)) : 0
-        var level = ' ' + quotaBand(used)
-        head.appendChild(el('span', 'ubar-pct' + level, win ? used + '% used' : '—'))
+        var band = quotaBand(used)
+        head.appendChild(el('span', 'ubar-pct' + (band === 9 ? ' red' : ''), win ? used + '% used' : '—'))
         wrap.appendChild(head)
         var track = el('div', 'ubar-track')
-        var fill = el('div', 'ubar-fill' + level)
+        var fill = el('div', 'ubar-fill band-' + band)
         fill.style.width = used + '%'
         track.appendChild(fill)
         wrap.appendChild(track)

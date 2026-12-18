@@ -22,17 +22,21 @@ test('both views order accounts by weekly percent used with missing values last'
 
 test('quota bars use the same usage bands in the panel and manager', async () => {
   const manager = await readFile(new URL('../ui/manager.html', import.meta.url), 'utf8')
+  const palettes = []
   for (const view of [html, manager]) {
     const source = view.match(/function quotaBand\(used\) \{[\s\S]*?^\s*\}/m)
     assert.ok(source)
     const band = vm.runInNewContext('(' + source[0] + ')')
-    for (const [percentage, expected] of [
-      [0, 'green'], [30, 'green'], [30.1, 'lime'], [49.9, 'lime'], [50, 'yellow'], [69.9, 'yellow'],
-      [70, 'orange'], [89.9, 'orange'], [90, 'red'], [100, 'red']
-    ]) {
-      assert.equal(band(percentage), expected)
+    for (let index = 0; index < 10; index++) {
+      assert.equal(band(index * 10), index)
+      assert.equal(band(index * 10 + 9.9), index)
     }
+    assert.equal(band(100), 9)
+    const colors = Array.from(view.matchAll(/-fill\.band-\d \{ background: (#[0-9a-f]{6}); \}/g), (match) => match[1])
+    assert.equal(new Set(colors).size, 10)
+    palettes.push(colors)
   }
+  assert.deepEqual(palettes[0], palettes[1])
 })
 
 test('the sidebar omits missing 5-hour quota but keeps a 0% reading', () => {
